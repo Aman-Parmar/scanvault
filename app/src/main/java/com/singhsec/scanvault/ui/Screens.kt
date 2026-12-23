@@ -273,7 +273,7 @@ fun HomeScreen(
                     Row(verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f)) {
                             Text("FolioVault", fontFamily = Serif, fontWeight = FontWeight.Medium, fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-0.36).sp)
-                            TrustLine("Your documents, only on this phone.",
+                            TrustLine("Only on this phone.",
                                 MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = onExpiry, modifier = Modifier.size(48.dp)) {
@@ -452,7 +452,7 @@ fun ExpiryScreen(docs: List<UiDoc>, onBack: () -> Unit = {}, onDoc: (UiDoc) -> U
                 )
                 Spacer(Modifier.height(10.dp))
                 TrustLine(
-                    "Stamp a date. The archive watches it.",
+                    "Renewals, soonest first.",
                     MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(16.dp))
@@ -549,7 +549,7 @@ fun PaywallScreen(
     ) { pad ->
         LazyColumn(
             Modifier.padding(pad).fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -848,7 +848,7 @@ fun DetailPreviewScreen(doc: UiDoc, onBack: () -> Unit = {}) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("${doc.type.label} · ${doc.folder}", fontFamily = Sans, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
+                title = { Text(doc.type.label, fontFamily = Sans, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
                 actions = { IconButton(onClick = {}) { Icon(Icons.Filled.Share, "Share PDF") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -1067,16 +1067,15 @@ fun BackupTrustPreviewScreen(onBack: () -> Unit = {}) {
     ) { pad ->
         LazyColumn(
             Modifier.padding(pad).fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Column(horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxWidth()) {
-                    VaultDial(Modifier.size(132.dp), accent = Archive.Brass)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    VaultDial(Modifier.size(96.dp), accent = Archive.Brass)
                     Spacer(Modifier.height(20.dp))
-                    Text("Yours to take\nwith you.", fontFamily = Serif, fontSize = 34.sp,
-                        lineHeight = 39.sp, textAlign = TextAlign.Center)
+                    Text("Yours to take with you.", fontFamily = Serif, fontWeight = FontWeight.Medium, fontSize = 36.sp,
+                        lineHeight = 40.sp, letterSpacing = (-0.36).sp)
                     Spacer(Modifier.height(16.dp))
                     DiamondRule()
                 }
