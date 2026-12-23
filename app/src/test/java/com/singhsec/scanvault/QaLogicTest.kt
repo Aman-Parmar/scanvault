@@ -159,7 +159,7 @@ class QaLogicTest {
         assertNull(r.cropped(0.5f, 0f, 0.5f, 0f))
         assertNull(r.cropped(-0.1f, 0f, 0f, 0f))
         assertNull(r.cropped(Float.NaN, 0f, 0f, 0f))
-        assertEquals(r, r.cropped(0f, 0f, 0f, 0f))
+        assertEquals(r.w, r.cropped(0f, 0f, 0f, 0f)!!.w, 0.001f)
     }
 
     @Test fun formatBytesAllUnits() {

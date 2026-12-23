@@ -76,6 +76,7 @@ class QaComposeTest {
         rule.onNodeWithText("Lease").performClick(); assertEquals(1L, opened)
     }
 
+    @Config(sdk = [35], qualifiers = "w420dp-h1800dp-320dpi")
     @Test fun paywallSelectBuyRestoreCloseAndPro() {
         var bought = ""; var restored = 0; var back = 0
         val offers = listOf(
@@ -136,6 +137,7 @@ class QaComposeTest {
         assertEquals(900, rendered.width); assertEquals(360, rendered.height)
     }
 
+    @Config(sdk = [35], qualifiers = "w420dp-h1800dp-320dpi")
     @Test fun settingsAppearanceBackupAndPinDialogs() {
         val context = RuntimeEnvironment.getApplication()
         val store = SettingsStore(context); val repo = VaultRepo(context)
@@ -143,7 +145,7 @@ class QaComposeTest {
         rule.setContent { FolioTheme(false) { Surface {
             SettingsScreen(AppSettings(), store, repo, false, {}, { paywall++ }, {})
         } } }
-        rule.onNode(hasClickAction() and hasAnyDescendant(hasText("Free plan"))).performClick(); assertEquals(1, paywall)
+        rule.onNode(hasClickAction() and hasText("Free plan", substring = true)).performClick(); assertEquals(1, paywall)
         rule.onNodeWithText("Dark").performClick()
         rule.onNodeWithText("Export encrypted backup").performScrollTo().performClick()
         rule.onNodeWithText("Choose file").assertIsNotEnabled()
@@ -157,18 +159,20 @@ class QaComposeTest {
         rule.onNodeWithText("Turn on lock").assertIsNotEnabled()
     }
 
-    @Test fun detailFreeGatesExportOcrEditDeletePage(): Unit = runBlocking {
+    @Config(sdk = [35], qualifiers = "w420dp-h1800dp-320dpi")
+    @Test fun detailFreeGatesExportOcrEditDeletePage() {
         val context = RuntimeEnvironment.getApplication()
         val repo = VaultRepo(context)
-        repo.documents().let { }
         val dao = VaultDb.get(context).dao()
-        dao.documentsOnce().forEach { repo.deleteDocument(it) }
-        val id = repo.createDocument("Detail doc")
-        val bmp = Bitmap.createBitmap(160, 200, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
-        repo.addBitmapPage(id, bmp); repo.addBitmapPage(id, bmp)
-        val page = repo.pagesOnce(id)[0]
-        repo.updatePage(page.copy(ocrText = "recognized words"))
-        val entity = repo.document(id)!!
+        val (id, entity) = runBlocking {
+            dao.documentsOnce().forEach { repo.deleteDocument(it) }
+            val docId = repo.createDocument("Detail doc")
+            val bmp = Bitmap.createBitmap(160, 200, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
+            repo.addBitmapPage(docId, bmp); repo.addBitmapPage(docId, bmp)
+            val page = repo.pagesOnce(docId)[0]
+            repo.updatePage(page.copy(ocrText = "recognized words"))
+            docId to repo.document(docId)!!
+        }
         var paywall = 0; var back = 0
         rule.setContent { FolioTheme(false) { Surface {
             DetailScreen(entity, repo, listOf(entity), isPro = false,
@@ -190,11 +194,11 @@ class QaComposeTest {
         rule.onNodeWithText("Title").performTextClearance(); rule.onNodeWithText("Title").performTextInput("Renamed doc")
         rule.onNodeWithText("Save").performClick()
         rule.waitForIdle()
-        assertEquals("Renamed doc", repo.document(id)!!.title)
+        assertEquals("Renamed doc", runBlocking { repo.document(id)!!.title })
         rule.onAllNodesWithContentDescription("Delete page").onFirst().performScrollTo().performClick()
         rule.onNodeWithText("Delete page").performClick()
         rule.waitForIdle()
-        assertEquals(1, repo.pagesOnce(id).size)
+        assertEquals(1, runBlocking { repo.pagesOnce(id).size })
         assertEquals(0, back)
     }
 }

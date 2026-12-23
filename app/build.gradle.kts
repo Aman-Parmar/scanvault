@@ -24,6 +24,7 @@ android {
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
     testOptions { unitTests { isIncludeAndroidResources = true } }
     lint { abortOnError = true; checkReleaseBuilds = false }
+    tasks.withType<Test> { testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; showStackTraces = true } }
 }
 roborazzi { outputDir.set(file("../docs/screenshots")) }
 dependencies {
