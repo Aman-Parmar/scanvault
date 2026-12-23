@@ -29,7 +29,7 @@ fun SignaturePad(onSave: (List<List<Offset>>) -> Unit, onCancel: () -> Unit) {
     var current by remember { mutableStateOf<List<Offset>>(emptyList()) }
     var size by remember { mutableStateOf(IntSize.Zero) }
     Column {
-        Text("Draw your signature. It stamps onto the page you choose when you export — the original scan is unchanged.",
+        Text("Stamps at export. Original unchanged.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         Canvas(
@@ -91,7 +91,7 @@ fun RedactEditor(bitmap: Bitmap?, initial: List<RedactRect>, onSave: (List<Redac
     var dragNow by remember { mutableStateOf<Offset?>(null) }
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
     Column {
-        Text("Drag over anything private. Boxes are burned into exported PDFs — the copy in your vault is unchanged, so keep the vault locked.",
+        Text("Drag over anything private. Boxes burn into exports; the vault copy is unchanged.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         Box(

@@ -51,6 +51,16 @@ class ScreenshotTest {
         composeRule.onRoot().captureRoboImage("../docs/screenshots/$name.png")
     }
 
+    /** Curated Play Store story set: one workflow, same demo archive throughout. */
+    private fun playShot(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
+        composeRule.setContent {
+            FolioTheme(dark) {
+                Surface(Modifier.size(411.dp, 891.dp)) { Box(Modifier.fillMaxSize()) { content() } }
+            }
+        }
+        composeRule.onRoot().captureRoboImage("../docs/play/screenshots/phone/$name.png")
+    }
+
     @Test fun home() = shot("01-home") {
         HomeScreen(demoDocs, "", {}, listOf("Inbox", "Receipts", "IDs", "Home", "Health", "Tax"), null, {},
             isPro = false, docCount = 6)
@@ -82,10 +92,42 @@ class ScreenshotTest {
         HomeScreen(emptyList(), "", {}, listOf("Inbox"), null, {}, isPro = false, docCount = 0)
     }
 
+    // Play story: 01 promise → 02 search → 03 detail → 04 redact → 05 expiry
+    // ledger → 06 watch → 07 vault lock (privacy) → 08 Pro.
+    @Test fun play01Archive() = playShot("01-archive") {
+        HomeScreen(demoDocs, "", {}, listOf("Inbox", "Receipts", "IDs", "Home", "Health", "Tax"), null, {},
+            isPro = true, docCount = 6)
+    }
+
+    @Test fun play02Search() = playShot("02-search-inside-scans") {
+        HomeScreen(demoDocs.filter { it.id == 3L }, "washer", {}, listOf("Home"), null, {},
+            isPro = true, docCount = 6)
+    }
+
+    @Test fun play03Detail() = playShot("03-document") { DetailPreviewScreen(demoDocs[0]) }
+
+    @Test fun play04Redact() = playShot("04-redact") { RedactPreviewScreen() }
+
+    @Test fun play05Expiry() = playShot("05-expiry-ledger") {
+        ExpiryScreen(listOf(demoDocs[3], demoDocs[1], demoDocs[2]))
+    }
+
+    @Test fun play06Watch() {
+        composeRule.setContent {
+            FolioTheme(true) { Surface(Modifier.size(411.dp, 891.dp)) { WatchPreviewScreen() } }
+        }
+        composeRule.onRoot().captureRoboImage("../docs/play/screenshots/phone/06-watch.png")
+    }
+
+    @Test fun play07Lock() = playShot("07-vault-lock") { LockScreen() }
+
+    @Test fun play08Pro() = playShot("08-pro") { PaywallScreen(emptyList(), isPro = false) }
+
     @Test fun watch() {
         composeRule.setContent {
             FolioTheme(true) { Surface(Modifier.size(411.dp, 411.dp)) { WatchPreviewScreen() } }
         }
         composeRule.onRoot().captureRoboImage("../docs/screenshots/09-watch-expiry.png")
+        composeRule.onRoot().captureRoboImage("../docs/play/screenshots/wear/01-watch-expiry.png")
     }
 }

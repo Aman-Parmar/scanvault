@@ -328,7 +328,7 @@ fun HomeScreen(
                                     .background(Archive.BrassBright))
                             }
                             Spacer(Modifier.height(5.dp))
-                            Text("Pro removes the ceiling — unlimited folios, OCR search, expiry watch.",
+                            Text("Unlimited folios · OCR search · expiry watch",
                                 fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("PRO", color = Archive.Brass, fontWeight = FontWeight.Bold,
@@ -365,8 +365,8 @@ fun HomeScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     TrustLine(
-                        if (docCount == 0) "Scan a receipt, ID, warranty or contract.\nIt stays on this phone — no account, no cloud."
-                        else "Try a different search or drawer —\nyour documents are still here.",
+                        if (docCount == 0) "No account. No cloud."
+                        else "Try another search or drawer.",
                         MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (docCount == 0) {
@@ -393,10 +393,10 @@ fun HomeScreen(
 fun OnboardingScreen(onDone: () -> Unit = {}) {
     var page by remember { mutableIntStateOf(0) }
     val pages = listOf(
-        Triple("Paper in. PDF out.", "Scan receipts, IDs, warranties and contracts with automatic edge detection and cleanup.", 0),
-        Triple("Find it by what's inside", "On-device OCR reads every page, so searching “washer” finds the warranty (Pro) — no cloud, no account.", 1),
-        Triple("Never miss an expiry", "IDs, warranties and contracts are stamped with their dates and watched for you — phone and watch.", 2),
-        Triple("Your documents,\nonly on this phone.", "No ads, no analytics, no internet permission. Lock the vault with biometrics or a PIN. Export is always free.", 3),
+        Triple("Paper in. PDF out.", "Receipts, IDs, warranties, contracts.", 0),
+        Triple("Find it by what's inside", "Search the text in every scan. On-device.", 1),
+        Triple("Never miss an expiry", "Dated folios, watched on phone and watch.", 2),
+        Triple("Your documents,\nonly on this phone.", "No ads. No analytics. No internet permission.", 3),
     )
     val (title, body, motif) = pages[page]
     val roman = listOf("I", "II", "III", "IV")
@@ -473,7 +473,7 @@ fun ExpiryScreen(docs: List<UiDoc>, onBack: () -> Unit = {}, onDoc: (UiDoc) -> U
                 )
                 Spacer(Modifier.height(10.dp))
                 TrustLine(
-                    "Reminders run on this phone. Stamp an expiry date on IDs, warranties and contracts, and the archive watches them for you.",
+                    "Stamp a date. The archive watches it.",
                     MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(16.dp))
@@ -487,7 +487,7 @@ fun ExpiryScreen(docs: List<UiDoc>, onBack: () -> Unit = {}, onDoc: (UiDoc) -> U
                         dark = MaterialTheme.colorScheme.background == Archive.Night)
                     Spacer(Modifier.height(16.dp))
                     Text("No dated folios yet.", fontFamily = Serif, fontSize = 21.sp)
-                    TrustLine("Add an expiry date to a document\nand it will be entered in this ledger.",
+                    TrustLine("Add an expiry date to enter it here.",
                         MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -568,7 +568,7 @@ fun PaywallScreen(
                         fontSize = 34.sp, lineHeight = 39.sp)
                     Spacer(Modifier.height(12.dp))
                     TrustLine(
-                        "Free keeps 10 documents with full scanning, export and encrypted backup — forever, no watermark. Pro simply removes the ceiling. Nothing leaves this phone, either way.",
+                        "Free keeps 10 documents, forever. Nothing leaves this phone.",
                         MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(16.dp))
@@ -912,6 +912,48 @@ fun WatchPreviewScreen() {
                 Text("＋ SCAN LATER", Modifier.padding(horizontal = 17.dp, vertical = 9.dp),
                     color = Archive.Ink, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             }
+        }
+    }
+}
+
+/** Preview of the redact workflow on the fictional demo folio (screenshots). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RedactPreviewScreen(onBack: () -> Unit = {}) {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Eyebrow("Redact · Pro") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+    ) { pad ->
+        Column(
+            Modifier.padding(pad).fillMaxSize().padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text("Cover what's private.", fontFamily = Serif, fontSize = 30.sp, lineHeight = 34.sp)
+            Box(Modifier.fillMaxWidth().aspectRatio(0.86f)) {
+                DemoPage("Driver license — Demo", listOf(
+                    "Sample Person", "DEMO-0000", "", "Date of birth   01 Jan 1990",
+                    "Address         123 Demo Street", "", "Class D · Expires Jan 4, 2027",
+                ), Modifier.fillMaxSize())
+                // Redaction boxes burned into the export, original untouched
+                Box(Modifier.fillMaxWidth(0.62f).height(26.dp).offset(x = 44.dp, y = 218.dp)
+                    .background(Color.Black))
+                Box(Modifier.fillMaxWidth(0.78f).height(26.dp).offset(x = 44.dp, y = 262.dp)
+                    .background(Color.Black))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = {}, shape = RoundedCornerShape(4.dp),
+                    modifier = Modifier.height(50.dp)) { Text("Undo box") }
+                Button(onClick = {}, shape = RoundedCornerShape(4.dp),
+                    modifier = Modifier.weight(1f).height(50.dp)) { Text("Save 2 boxes") }
+            }
+            TrustLine("Boxes burn into the export. The original stays in your vault.",
+                MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

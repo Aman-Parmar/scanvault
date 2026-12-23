@@ -81,7 +81,6 @@ fun SettingsScreen(
                 Column {
                     Text("The archive,\nkept your way.", fontFamily = Serif, fontSize = 32.sp, lineHeight = 36.sp)
                     Spacer(Modifier.height(8.dp))
-                    TrustLine("Everything here lives on this phone.", MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(14.dp))
                     DiamondRule()
                 }

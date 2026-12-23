@@ -45,4 +45,6 @@ jobs:
             wear/build/outputs/bundle/release/*.aab
             app/build/outputs/apk/debug/*.apk
             docs/screenshots/*.png
+            docs/play/screenshots/phone/*.png
+            docs/play/screenshots/wear/*.png
           if-no-files-found: warn
