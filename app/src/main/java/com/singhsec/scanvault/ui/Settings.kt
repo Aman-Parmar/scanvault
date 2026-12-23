@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.singhsec.scanvault.core.PinHash
+import com.singhsec.scanvault.core.formatBytes
 import com.singhsec.scanvault.data.AppSettings
 import com.singhsec.scanvault.data.SettingsStore
 import com.singhsec.scanvault.data.VaultRepo
@@ -55,6 +56,7 @@ fun SettingsScreen(
         if (uri != null) scope.launch {
             runCatching {
                 context.contentResolver.openOutputStream(uri)?.use { repo.exportBackup(backupPassword.toCharArray(), it) }
+                backupPassword = ""
                 toast("Encrypted backup saved. Keep the password safe — it cannot be recovered.")
             }.onFailure { toast("Backup failed: ${it.message}") }
         }
@@ -63,6 +65,7 @@ fun SettingsScreen(
         if (uri != null) scope.launch {
             runCatching {
                 val r = context.contentResolver.openInputStream(uri)?.use { repo.importBackup(backupPassword.toCharArray(), it) }
+                backupPassword = ""
                 toast(when {
                     r == null -> "Could not open that file."
                     r.duplicatesSkipped > 0 -> "Imported ${r.imported} document(s); skipped ${r.duplicatesSkipped} already in your vault."
@@ -192,18 +195,19 @@ fun SettingsScreen(
             item {
                 ListItem(headlineContent = { Text("Privacy policy") }, supportingContent = { Text(PRIVACY_URL) },
                     leadingContent = { Icon(Icons.Filled.PrivacyTip, null) },
-                    modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL))) })
+                    modifier = Modifier.clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL))) }.onFailure { toast("No browser found.") } })
             }
             item {
                 ListItem(headlineContent = { Text("Support") }, supportingContent = { Text("$SUPPORT_URL · $SUPPORT_EMAIL") },
                     leadingContent = { Icon(Icons.Filled.SupportAgent, null) },
-                    modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SUPPORT_URL))) })
+                    modifier = Modifier.clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SUPPORT_URL))) }.onFailure { toast("No browser found.") } })
             }
             item {
                 ListItem(headlineContent = { Text("Email support") }, supportingContent = { Text(SUPPORT_EMAIL) },
                     leadingContent = { Icon(Icons.Filled.Email, null) },
                     modifier = Modifier.clickable {
-                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$SUPPORT_EMAIL?subject=FolioVault%20support")))
+                        runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$SUPPORT_EMAIL?subject=FolioVault%20support"))) }
+                            .onFailure { toast("No email app found. Write to $SUPPORT_EMAIL") }
                     })
             }
             item {
@@ -221,7 +225,12 @@ fun SettingsScreen(
         var current by remember { mutableStateOf("") }
         var pin by remember { mutableStateOf("") }
         var confirm by remember { mutableStateOf("") }
-        val currentOk = !settings.lockEnabled || PinHash.verify(current, settings.pinSalt, settings.pinHash)
+        var currentOk by remember(settings.lockEnabled) { mutableStateOf(!settings.lockEnabled) }
+        LaunchedEffect(current) {
+            currentOk = !settings.lockEnabled || withContext(Dispatchers.Default) {
+                PinHash.verify(current, settings.pinSalt, settings.pinHash)
+            }
+        }
         AlertDialog(
             onDismissRequest = { showPin = false }, title = { Text("Set vault PIN") },
             text = {
@@ -255,6 +264,10 @@ fun SettingsScreen(
     }
     if (showPinOff) {
         var current by remember { mutableStateOf("") }
+        var currentOk by remember { mutableStateOf(false) }
+        LaunchedEffect(current) {
+            currentOk = withContext(Dispatchers.Default) { PinHash.verify(current, settings.pinSalt, settings.pinHash) }
+        }
         AlertDialog(
             onDismissRequest = { showPinOff = false }, title = { Text("Turn off vault lock?") },
             text = {
@@ -268,7 +281,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 Button(
-                    enabled = PinHash.verify(current, settings.pinSalt, settings.pinHash),
+                    enabled = currentOk,
                     onClick = { scope.launch { store.setLock(false) }; showPinOff = false; toast("Vault lock off.") },
                 ) { Text("Turn off lock") }
             },
@@ -310,8 +323,3 @@ private fun SectionTitle(text: String) {
     }
 }
 
-private fun formatBytes(bytes: Long): String = when {
-    bytes < 1024 -> "$bytes B"
-    bytes < 1024 * 1024 -> "${bytes / 1024} KB"
-    else -> "%.1f MB".format(bytes / 1024.0 / 1024.0)
-}

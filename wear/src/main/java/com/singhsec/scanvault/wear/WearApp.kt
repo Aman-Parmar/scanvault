@@ -44,13 +44,13 @@ object WearStore {
     private const val PREFS = "foliovault_wear"
     fun save(context: Context, titles: List<String>, labels: List<String>) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("titles", titles.joinToString("\n"))
-            .putString("labels", labels.joinToString("\n"))
+            .putString("titles", titles.joinToString("\n") { it.replace("\n", " ").ifBlank { "Document" } })
+            .putString("labels", labels.joinToString("\n") { it.replace("\n", " ") })
             .putLong("updatedAt", System.currentTimeMillis()).apply()
     }
     fun load(context: Context): List<Pair<String, String>> {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val titles = prefs.getString("titles", "")?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
+        val titles = prefs.getString("titles", "")?.takeIf { it.isNotEmpty() }?.split("\n") ?: emptyList()
         val labels = prefs.getString("labels", "")?.split("\n") ?: emptyList()
         return titles.mapIndexed { i, t -> t.ifBlank { "Document" } to (labels.getOrNull(i) ?: "") }
     }

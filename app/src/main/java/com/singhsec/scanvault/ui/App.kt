@@ -79,7 +79,8 @@ fun FolioApp(activity: FragmentActivity) {
     val scope = rememberCoroutineScope()
     val repo = remember { VaultRepo(context) }
     val settingsStore = remember { SettingsStore(context) }
-    val settings by settingsStore.flow.collectAsState(initial = AppSettings())
+    val settingsOrNull by settingsStore.flow.collectAsState(initial = null)
+    val settings = settingsOrNull ?: AppSettings()
     val billing = remember { BillingManager(context) { pro -> scope.launch { settingsStore.setProCached(pro) } } }
     val billingPro by billing.isPro.collectAsState()
     val offers by billing.offers.collectAsState()
@@ -120,7 +121,7 @@ fun FolioApp(activity: FragmentActivity) {
                 Lifecycle.Event.ON_STOP -> backgroundAt = System.currentTimeMillis()
                 Lifecycle.Event.ON_START -> {
                     if (backgroundAt > 0 && settings.lockEnabled &&
-                        System.currentTimeMillis() - backgroundAt > settings.autoLockMinutes * 60_000L) unlocked = false
+                        System.currentTimeMillis() - backgroundAt >= settings.autoLockMinutes * 60_000L) unlocked = false
                 }
                 else -> {}
             }
@@ -207,6 +208,8 @@ fun FolioApp(activity: FragmentActivity) {
     FolioTheme(dark) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when {
+                // Never flash onboarding or unlocked content before settings load.
+                settingsOrNull == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 !settings.onboarded -> OnboardingScreen(
                     onDone = { scope.launch { settingsStore.setOnboarded() } },
                     onScan = {
@@ -236,19 +239,15 @@ fun FolioApp(activity: FragmentActivity) {
                     val pagesByDoc = allPages.groupBy { it.docId }
                     fun uiDocs(list: List<DocumentEntity>) = list.map { d ->
                         val pages = pagesByDoc[d.id] ?: emptyList()
-                        val snippet = if (query.isNotBlank() && isPro)
-                            pages.firstOrNull { it.ocrText.contains(query, ignoreCase = true) }
-                                ?.ocrText?.replace("\n", " ")?.take(90) ?: ""
-                        else ""
+val snippet = DocSearch.snippet(query, pages.map { it.ocrText }, isPro)
                         d.toUi(pages.size, snippet)
                     }
                     when (screen) {
                         Screen.HOME -> {
                             val filtered = docs.filter { d ->
                                 (folderFilter == null || d.folder == folderFilter) &&
-                                (query.isBlank() || d.title.contains(query, true) || d.folder.contains(query, true) ||
-                                    d.tags.contains(query, true) || DocType.from(d.type).label.contains(query, true) ||
-                                    (isPro && (pagesByDoc[d.id]?.any { it.ocrText.contains(query, true) } == true)))
+                                DocSearch.matches(query, d.title, d.folder, d.tags, DocType.from(d.type).label,
+                                    pagesByDoc[d.id]?.map { it.ocrText } ?: emptyList(), isPro)
                             }
                             HomeScreen(
                                 docs = uiDocs(filtered), query = query, onQuery = { query = it },

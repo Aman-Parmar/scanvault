@@ -4,9 +4,12 @@ import android.content.Context
 import com.google.android.gms.wearable.*
 import com.singhsec.scanvault.core.Expiry
 import com.singhsec.scanvault.data.DocumentEntity
+import com.singhsec.scanvault.core.Entitlement
+import com.singhsec.scanvault.data.SettingsStore
 import com.singhsec.scanvault.data.VaultDb
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -38,7 +41,8 @@ class WearSyncService : WearableListenerService() {
                 val recent = dao.documentsOnce().any {
                     it.title == title && System.currentTimeMillis() - it.createdAt < 5 * 60_000L
                 }
-                if (!recent) dao.insertDocument(
+                val isPro = runCatching { SettingsStore(applicationContext).flow.first().isProCached }.getOrDefault(false)
+                if (!recent && Entitlement.canAddDocument(dao.documentCount(), isPro)) dao.insertDocument(
                     DocumentEntity(title = title, type = "OTHER", folder = "Inbox", notes = "Captured from watch")
                 )
             }

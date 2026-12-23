@@ -98,7 +98,7 @@ class BillingManager(context: Context, private val onProChanged: (Boolean) -> Un
             client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(type).build()) { result, purchases ->
                 if (result.responseCode != BillingClient.BillingResponseCode.OK) allOk = false
                 for (p in purchases) {
-                    if (p.purchaseState == Purchase.PurchaseState.PURCHASED) {
+                    if (p.purchaseState == Purchase.PurchaseState.PURCHASED && p.products.any { it in Products.subs + Products.LIFETIME }) {
                         found = true
                         if (!p.isAcknowledged) acknowledge(p)
                     }

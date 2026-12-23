@@ -72,7 +72,7 @@ fun DetailScreen(
 
     suspend fun buildToFile(): File {
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-        val file = File(dir, doc.title.replace(Regex("[^A-Za-z0-9 _-]"), "").ifBlank { "document" } + ".pdf")
+        val file = File(dir, doc.title.replace(Regex("[^A-Za-z0-9 _-]"), "").trim().take(80).ifBlank { "document" } + ".pdf")
         FileOutputStream(file).use { repo.buildPdf(doc, pageSize, quality, it) }
         return file
     }
@@ -214,8 +214,8 @@ fun DetailScreen(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
-                        var bmp by remember(page.id, page.rotation, page.filter) { mutableStateOf<android.graphics.Bitmap?>(null) }
-                        LaunchedEffect(page.id, page.rotation, page.filter) {
+                        var bmp by remember(page) { mutableStateOf<android.graphics.Bitmap?>(null) }
+                        LaunchedEffect(page) {
                             bmp = withContext(Dispatchers.IO) { repo.loadBitmap(page, 1200) }
                         }
                         Box(Modifier.fillMaxWidth().aspectRatio(bmp?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 0.78f).background(androidx.compose.ui.graphics.Color.White, RoundedCornerShape(10.dp))) {
@@ -343,7 +343,7 @@ fun DetailScreen(
                 TextButton(onClick = {
                     scope.launch {
                         toast("Re-reading text on-device…")
-                        runCatching { repo.ocrDocument(doc) }
+                        runCatching { repo.ocrDocument(doc, force = true) }
                         toast("OCR updated.")
                     }
                 }) { Text("Re-run OCR") }
@@ -372,8 +372,8 @@ fun DetailScreen(
         confirmButton = {},
     )
     redactPage?.let { page ->
-        var bmp by remember(page.id) { mutableStateOf<android.graphics.Bitmap?>(null) }
-        LaunchedEffect(page.id) { bmp = withContext(Dispatchers.IO) { repo.loadBitmap(page, 1200) } }
+        var bmp by remember(page) { mutableStateOf<android.graphics.Bitmap?>(null) }
+        LaunchedEffect(page) { bmp = withContext(Dispatchers.IO) { repo.loadBitmap(page, 1200) } }
         AlertDialog(
             onDismissRequest = { redactPage = null }, title = { Text("Redact page") },
             text = {

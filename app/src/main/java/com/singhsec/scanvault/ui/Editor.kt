@@ -40,7 +40,7 @@ fun SignaturePad(onSave: (List<List<Offset>>) -> Unit, onCancel: () -> Unit) {
                     detectDragGestures(
                         onDragStart = { current = listOf(it) },
                         onDrag = { change, _ -> current = current + change.position },
-                        onDragEnd = { if (current.size > 1) strokes = strokes + listOf(current); current = emptyList() },
+                        onDragEnd = { if (current.isNotEmpty()) strokes = strokes + listOf(current); current = emptyList() },
                     )
                 },
         ) {
@@ -76,7 +76,8 @@ fun renderSignature(strokes: List<List<Offset>>, width: Int = 900, height: Int =
     for (stroke in strokes) {
         val path = android.graphics.Path()
         stroke.forEachIndexed { i, p ->
-            if (i == 0) path.moveTo(p.x * width, p.y * height) else path.lineTo(p.x * width, p.y * height)
+            if (i == 0) { path.moveTo(p.x * width, p.y * height); path.lineTo(p.x * width + 0.1f, p.y * height) }
+            else path.lineTo(p.x * width, p.y * height)
         }
         canvas.drawPath(path, paint)
     }
@@ -104,8 +105,10 @@ fun RedactEditor(bitmap: Bitmap?, initial: List<RedactRect>, onSave: (List<Redac
                         onDragEnd = {
                             val s = dragStart; val e = dragNow
                             if (s != null && e != null && boxSize.width > 0) {
-                                val x = minOf(s.x, e.x) / boxSize.width; val y = minOf(s.y, e.y) / boxSize.height
-                                val w = kotlin.math.abs(e.x - s.x) / boxSize.width; val h = kotlin.math.abs(e.y - s.y) / boxSize.height
+                                val x = (minOf(s.x, e.x) / boxSize.width).coerceIn(0f, 1f)
+                                val y = (minOf(s.y, e.y) / boxSize.height).coerceIn(0f, 1f)
+                                val w = (kotlin.math.abs(e.x - s.x) / boxSize.width).coerceAtMost(1f - x)
+                                val h = (kotlin.math.abs(e.y - s.y) / boxSize.height).coerceAtMost(1f - y)
                                 if (w > 0.02f && h > 0.01f) rects = rects + RedactRect(x, y, w, h)
                             }
                             dragStart = null; dragNow = null

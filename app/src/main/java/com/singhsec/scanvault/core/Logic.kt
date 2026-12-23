@@ -246,7 +246,10 @@ data class RedactRect(val x: Float, val y: Float, val w: Float, val h: Float) {
     companion object {
         fun parseAll(s: String): List<RedactRect> = s.split(";").mapNotNull { part ->
             val v = part.split(",").mapNotNull { it.toFloatOrNull() }
-            if (v.size == 4) RedactRect(v[0], v[1], v[2], v[3]) else null
+            if (v.size != 4 || v.any { !it.isFinite() }) return@mapNotNull null
+            val x = v[0].coerceIn(0f, 1f); val y = v[1].coerceIn(0f, 1f)
+            val w = v[2].coerceIn(0f, 1f - x); val h = v[3].coerceIn(0f, 1f - y)
+            if (w > 0f && h > 0f) RedactRect(x, y, w, h) else null
         }
         fun serializeAll(list: List<RedactRect>) = list.joinToString(";") { it.serialize() }
     }
@@ -256,6 +259,7 @@ data class RedactRect(val x: Float, val y: Float, val w: Float, val h: Float) {
 fun RedactRect.rotated90(): RedactRect = RedactRect(1f - (y + h), x, h, w)
 
 fun RedactRect.cropped(left: Float, top: Float, right: Float, bottom: Float): RedactRect? {
+    if (listOf(left, top, right, bottom).any { !it.isFinite() || it < 0f } || left + right >= 1f || top + bottom >= 1f) return null
     val nx = (x - left) / (1f - left - right)
     val ny = (y - top) / (1f - top - bottom)
     val nw = w / (1f - left - right)
@@ -264,4 +268,25 @@ fun RedactRect.cropped(left: Float, top: Float, right: Float, bottom: Float): Re
     val cw = (nx + nw).coerceIn(0f, 1f) - cx
     val ch = (ny + nh).coerceIn(0f, 1f) - cy
     return if (cw > 0.005f && ch > 0.005f) RedactRect(cx, cy, cw, ch) else null
+}
+
+/** Home search matching. OCR text is a Pro feature; metadata search is always free. */
+object DocSearch {
+    fun matches(query: String, title: String, folder: String, tags: String, typeLabel: String,
+                ocrTexts: List<String>, isPro: Boolean): Boolean {
+        if (query.isBlank()) return true
+        return title.contains(query, true) || folder.contains(query, true) ||
+            tags.contains(query, true) || typeLabel.contains(query, true) ||
+            (isPro && ocrTexts.any { it.contains(query, true) })
+    }
+    fun snippet(query: String, ocrTexts: List<String>, isPro: Boolean): String =
+        if (query.isBlank() || !isPro) "" else ocrTexts.firstOrNull { it.contains(query, true) }
+            ?.replace("\n", " ")?.take(90) ?: ""
+}
+
+fun formatBytes(bytes: Long): String = when {
+    bytes < 1024 -> "$bytes B"
+    bytes < 1024 * 1024 -> "${bytes / 1024} KB"
+    bytes < 1024L * 1024 * 1024 -> "%.1f MB".format(bytes / 1024.0 / 1024.0)
+    else -> "%.2f GB".format(bytes / 1024.0 / 1024.0 / 1024.0)
 }

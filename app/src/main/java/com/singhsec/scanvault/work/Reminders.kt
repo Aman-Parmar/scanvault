@@ -35,8 +35,8 @@ class ExpiryReminderWorker(context: Context, params: WorkerParameters) : Corouti
         val prefs = applicationContext.getSharedPreferences("reminders", Context.MODE_PRIVATE)
         val key = today.toString() + ":" + due.map { it.id }.sorted().joinToString(",")
         if (prefs.getString("lastNotified", "") == key) return Result.success()
-        notify(applicationContext, due.map { it.title to Expiry.label(it.expiryDate?.let(LocalDate::ofEpochDay), today) })
-        prefs.edit().putString("lastNotified", key).apply()
+        val posted = notify(applicationContext, due.map { it.title to Expiry.label(it.expiryDate?.let(LocalDate::ofEpochDay), today) })
+        if (posted) prefs.edit().putString("lastNotified", key).apply()
         return Result.success()
     }
     companion object {
@@ -45,9 +45,9 @@ class ExpiryReminderWorker(context: Context, params: WorkerParameters) : Corouti
                 .setInitialDelay(6, TimeUnit.HOURS).build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork("expiry-reminders", ExistingPeriodicWorkPolicy.KEEP, req)
         }
-        fun notify(context: Context, items: List<Pair<String, String>>) {
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-            val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        fun notify(context: Context, items: List<Pair<String, String>>): Boolean {
+            if (items.isEmpty() || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
+            val nm = context.getSystemService(NotificationManager::class.java) ?: return false
             nm.createNotificationChannel(NotificationChannel("expiry", "Document expiry", NotificationManager.IMPORTANCE_DEFAULT))
             val text = items.take(3).joinToString("\n") { "${it.first} — ${it.second}" } +
                 if (items.size > 3) "\nand ${items.size - 3} more" else ""
@@ -64,6 +64,7 @@ class ExpiryReminderWorker(context: Context, params: WorkerParameters) : Corouti
                 .setContentIntent(open)
                 .setAutoCancel(true).build()
             nm.notify(1001, notification)
+            return true
         }
     }
 }

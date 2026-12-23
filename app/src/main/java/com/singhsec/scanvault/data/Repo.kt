@@ -98,6 +98,7 @@ class VaultRepo(private val context: Context) {
     private fun decodeSampled(uri: Uri, maxDim: Int = 2480): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDim) sample *= 2
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
@@ -168,6 +169,8 @@ class VaultRepo(private val context: Context) {
 
     /** Crop by insets (0..0.45 each side) — rewrites the page file. */
     suspend fun cropPage(page: PageEntity, left: Float, top: Float, right: Float, bottom: Float) = withContext(Dispatchers.IO) {
+        if (left == 0f && top == 0f && right == 0f && bottom == 0f) return@withContext
+        require(listOf(left, top, right, bottom).all { it.isFinite() && it in 0f..0.45f } && left + right < 1f && top + bottom < 1f) { "Invalid crop" }
         val raw = loadBitmap(page.copy(rotation = 0, filter = "COLOR"), 2480) ?: return@withContext
         val x = (raw.width * left).toInt(); val y = (raw.height * top).toInt()
         val w = (raw.width * (1 - left - right)).toInt().coerceAtLeast(10)
@@ -206,14 +209,24 @@ class VaultRepo(private val context: Context) {
 
     /** Merge [otherId]'s pages into [docId] (files moved), then delete the other document. */
     suspend fun mergeDocuments(docId: Long, otherId: Long) = withContext(Dispatchers.IO) {
+        if (docId == otherId) return@withContext
+        val target = dao.document(docId) ?: return@withContext
+        val other = dao.document(otherId) ?: return@withContext
         val otherPages = dao.pagesOnce(otherId)
         var pos = dao.pagesOnce(docId).size
+        val firstMergedIndex = pos
         for (p in otherPages) {
             val name = "p${System.nanoTime()}.jpg"
             pageFile(p).copyTo(File(docDir(docId), name), overwrite = true)
             dao.insertPage(p.copy(id = 0, docId = docId, position = pos++, fileName = name))
         }
-        dao.document(otherId)?.let { deleteDocument(it) }
+        // Keep a signature: target's wins; otherwise the merged doc's signature
+        // moves to its first merged page instead of being silently deleted.
+        if (target.signaturePage < 0 && other.signaturePage >= 0 && otherPages.isNotEmpty()) {
+            signatureFile(otherId).takeIf { it.exists() }?.copyTo(signatureFile(docId), overwrite = true)
+            dao.updateDocument(target.copy(signaturePage = firstMergedIndex + other.signaturePage.coerceAtMost(otherPages.lastIndex)))
+        }
+        deleteDocument(other)
     }
 
     /** Split pages after [atIndex] into a new document. Returns new doc id or null. */
@@ -254,10 +267,10 @@ class VaultRepo(private val context: Context) {
     }
 
     /** OCR all pages, then fill empty metadata from heuristics. Returns the guess for UI confirmation. */
-    suspend fun ocrDocument(doc: DocumentEntity): com.singhsec.scanvault.core.OcrGuess {
+    suspend fun ocrDocument(doc: DocumentEntity, force: Boolean = false): com.singhsec.scanvault.core.OcrGuess {
         val pages = dao.pagesOnce(doc.id)
         val all = StringBuilder()
-        for (p in pages) all.appendLine(if (p.ocrText.isBlank()) runCatching { ocrPage(p) }.getOrDefault("") else p.ocrText)
+        for (p in pages) all.appendLine(if (force || p.ocrText.isBlank()) runCatching { ocrPage(p) }.getOrDefault(p.ocrText) else p.ocrText)
         val guess = OcrExtract.guess(all.toString())
         dao.updateDocument(doc.copy(
             title = if (doc.title.startsWith("New document") || doc.title.startsWith("Scan ")) guess.title ?: doc.title else doc.title,
@@ -278,9 +291,11 @@ class VaultRepo(private val context: Context) {
         val pages = dao.pagesOnce(doc.id)
         require(pages.isNotEmpty()) { "This document has no pages to export yet." }
         val pdf = PdfDocument()
-        val sig = signatureFile(doc.id).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.absolutePath) }
+        val sig = signatureFile(doc.id).takeIf { it.exists() }?.let { runCatching { BitmapFactory.decodeFile(it.absolutePath) }.getOrNull() }
+        var rendered = 0
         pages.forEachIndexed { index, page ->
             val bmp = loadBitmap(page, quality.maxDim) ?: return@forEachIndexed
+            rendered++
             val (pw, ph) = if (size == PageSize.FIT) {
                 val scale = 612f / bmp.width; 612 to (bmp.height * scale).toInt().coerceAtLeast(1)
             } else size.wPt to size.hPt
@@ -310,6 +325,7 @@ class VaultRepo(private val context: Context) {
             }
             pdf.finishPage(pdfPage)
         }
+        require(rendered > 0) { "Page files are missing — nothing to export." }
         pdf.writeTo(out); pdf.close()
     }
 
@@ -370,6 +386,11 @@ class VaultRepo(private val context: Context) {
                 require(metaEntry.size in 1..20_000_000) { "Backup metadata is not valid" }
                 val json = JSONObject(zip.getInputStream(metaEntry).use { it.readBytes().decodeToString() })
                 val docsJson = json.getJSONArray("documents"); val pagesJson = json.getJSONArray("pages")
+                require(docsJson.length() <= 10_000 && pagesJson.length() <= 100_000) { "Backup is too large" }
+                // Validate metadata fully before writing anything.
+                for (i in 0 until docsJson.length()) docsJson.getJSONObject(i)
+                for (i in 0 until pagesJson.length()) pagesJson.getJSONObject(i)
+                var totalPageBytes = 0L
                 val existing = dao.documentsOnce().map { it.title to it.createdAt }.toHashSet()
                 val idMap = mutableMapOf<Long, Long>()
                 var skipped = 0
@@ -379,13 +400,13 @@ class VaultRepo(private val context: Context) {
                     val createdAt = d.optLong("createdAt", System.currentTimeMillis())
                     if ((title to createdAt) in existing) { skipped++; continue }
                     val newId = dao.insertDocument(DocumentEntity(
-                        title = title, type = d.optString("type", "OTHER"),
-                        folder = d.optString("folder", "Inbox"), tags = d.optString("tags"),
+                        title = title.take(500), type = com.singhsec.scanvault.core.DocType.from(d.optString("type", "OTHER")).name,
+                        folder = d.optString("folder", "Inbox").ifBlank { "Inbox" }.take(100), tags = d.optString("tags").take(1000),
                         favorite = d.optBoolean("favorite"), createdAt = createdAt,
                         docDate = if (d.has("docDate")) d.optLong("docDate") else null,
                         expiryDate = if (d.has("expiryDate")) d.optLong("expiryDate") else null,
                         total = if (d.has("total")) d.optString("total") else null,
-                        notes = d.optString("notes"), signaturePage = d.optInt("signaturePage", -1),
+                        notes = d.optString("notes").take(100_000), signaturePage = d.optInt("signaturePage", -1),
                     ))
                     idMap[d.optLong("id")] = newId
                     zip.getEntry("docs/${d.optLong("id")}/signature.png")?.let { entry ->
@@ -399,11 +420,21 @@ class VaultRepo(private val context: Context) {
                     val newDoc = idMap[pg.optLong("docId")] ?: continue
                     val entry = zip.getEntry("docs/${pg.optLong("docId")}/${pg.optString("fileName")}") ?: continue
                     if (entry.size !in 1..60_000_000) continue // sanity cap per page image
+                    totalPageBytes += entry.size
+                    require(totalPageBytes <= 2_000_000_000L) { "Backup is too large" }
                     val name = "p${System.nanoTime()}.jpg"
                     zip.getInputStream(entry).use { ins -> FileOutputStream(File(docDir(newDoc), name)).use { ins.copyTo(it) } }
-                    dao.insertPage(PageEntity(docId = newDoc, position = pg.optInt("position"), fileName = name,
-                        ocrText = pg.optString("ocrText"), rotation = pg.optInt("rotation"),
-                        filter = pg.optString("filter", "COLOR"), redactions = pg.optString("redactions")))
+                    dao.insertPage(PageEntity(docId = newDoc, position = pg.optInt("position").coerceAtLeast(0), fileName = name,
+                        ocrText = pg.optString("ocrText").take(1_000_000),
+                        rotation = ((pg.optInt("rotation") % 360) + 360) % 360,
+                        filter = pg.optString("filter", "COLOR").takeIf { it in setOf("COLOR", "BW", "ENHANCE") } ?: "COLOR",
+                        redactions = com.singhsec.scanvault.core.RedactRect.serializeAll(
+                            com.singhsec.scanvault.core.RedactRect.parseAll(pg.optString("redactions")))))
+                }
+                for ((_, newId) in idMap) {
+                    val imported = dao.document(newId) ?: continue
+                    val count = dao.pagesOnce(newId).size
+                    if (imported.signaturePage >= count) dao.updateDocument(imported.copy(signaturePage = -1))
                 }
                 ImportResult(idMap.size, skipped)
             }

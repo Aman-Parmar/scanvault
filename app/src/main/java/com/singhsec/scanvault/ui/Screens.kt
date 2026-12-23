@@ -568,9 +568,9 @@ fun PaywallScreen(
             item {
                 Column {
                     listOf(
-                        "Unlimited documents, folders and tags",
+                        "Unlimited documents (folders and tags are free)",
                         "OCR search inside every scan",
-                        "Expiry ledger, with phone & watch reminders",
+                        "Expiry ledger and watch reminders (phone reminders are free)",
                         "Sign and redact before you share",
                         "Wear OS tile, complication and scan-later notes",
                     ).forEach { feature ->

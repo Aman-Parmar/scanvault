@@ -18,6 +18,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.singhsec.scanvault.MainActivity
 import com.singhsec.scanvault.core.Expiry
+import com.singhsec.scanvault.data.SettingsStore
 import com.singhsec.scanvault.data.VaultDb
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -25,7 +26,8 @@ import java.time.LocalDate
 /** Ink-and-brass archive widget: the expiry ledger, at a glance. */
 class ExpiryWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val docs = runCatching { VaultDb.get(context).dao().documents().first() }.getOrDefault(emptyList())
+        val locked = runCatching { SettingsStore(context).flow.first().lockEnabled }.getOrDefault(false)
+        val docs = if (locked) emptyList() else runCatching { VaultDb.get(context).dao().documents().first() }.getOrDefault(emptyList())
         val due = Expiry.due(docs, { it.expiryDate?.let(LocalDate::ofEpochDay) }, windowDays = 60).take(3)
         provideContent {
             Column(
@@ -49,14 +51,14 @@ class ExpiryWidget : GlanceAppWidget() {
                 Spacer(GlanceModifier.height(10.dp))
                 if (due.isEmpty()) {
                     Text(
-                        "All is in order.",
+                        if (locked) "Vault locked." else "All is in order.",
                         style = TextStyle(
                             fontFamily = FontFamily.Serif, fontSize = 17.sp,
                             color = ColorProvider(Color(0xFFF3EAD6)),
                         ),
                     )
                     Text(
-                        "Nothing expires in the next 60 days.",
+                        if (locked) "Open FolioVault to see expiries." else "Nothing expires in the next 60 days.",
                         style = TextStyle(fontSize = 12.sp, color = ColorProvider(Color(0xFFCBBFA5))),
                     )
                 } else due.forEach { d ->
