@@ -147,7 +147,9 @@ class QaComposeTest {
         } } }
         rule.onNode(hasClickAction() and hasText("Free plan", substring = true)).performClick(); assertEquals(1, paywall)
         rule.onNodeWithText("Dark").performClick()
-        rule.onNodeWithText("Export encrypted backup").performScrollTo().performClick()
+        rule.onNodeWithText("Export encrypted backup").performScrollTo()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Export encrypted backup").performClick(); rule.mainClock.advanceTimeBy(1000)
         rule.onNodeWithText("Choose file").assertIsNotEnabled()
         rule.onNodeWithText("Backup password").assertIsDisplayed()
         rule.onNodeWithText("Cancel").performClick()
@@ -187,9 +189,11 @@ class QaComposeTest {
         rule.onNodeWithContentDescription("OCR text").performScrollTo().performClick()
         rule.onAllNodesWithText("recognized words", substring = true).onFirst().assertIsDisplayed()
         rule.onNodeWithText("Done").performClick()
-        rule.onNodeWithContentDescription("Edit details").performClick()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithContentDescription("Edit details").performClick(); rule.mainClock.advanceTimeBy(1000)
         rule.onNodeWithText("Title").performTextClearance(); rule.onNodeWithText("Title").performTextInput("Renamed doc")
-        rule.onNodeWithText("Save").performClick()
+        rule.onNodeWithText("Save").performClick(); rule.mainClock.advanceTimeBy(1000)
+        rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         assertEquals("Renamed doc", runBlocking { repo.document(id)!!.title })
         rule.onAllNodesWithContentDescription("Delete page").onFirst().performScrollTo().performClick()
