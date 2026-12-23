@@ -86,11 +86,11 @@ class QaComposeTest {
         rule.setContent { FolioTheme(false) { Surface {
             PaywallScreen(offers, false, { bought = it }, { restored++ }, { back++ })
         } } }
-        rule.onNodeWithText("Start 7-day free trial").assertIsDisplayed()
-        rule.onNodeWithText("Pro Monthly").performClick()
-        rule.onNodeWithText("Subscribe").performClick(); assertEquals("foliovault_pro_monthly", bought)
-        rule.onNodeWithText("Restore purchases").performClick(); assertEquals(1, restored)
-        rule.onNodeWithText("Not now").performClick(); assertEquals(1, back)
+        rule.onNodeWithText("Start 7-day free trial").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Pro Monthly").performScrollTo().performClick()
+        rule.onNodeWithText("Subscribe").performScrollTo().performClick(); assertEquals("foliovault_pro_monthly", bought)
+        rule.onNodeWithText("Restore purchases").performScrollTo().performClick(); assertEquals(1, restored)
+        rule.onNodeWithText("Not now").performScrollTo().performClick(); assertEquals(1, back)
     }
 
     @Test fun paywallProActiveNoBuy() {
@@ -143,7 +143,7 @@ class QaComposeTest {
         rule.setContent { FolioTheme(false) { Surface {
             SettingsScreen(AppSettings(), store, repo, false, {}, { paywall++ }, {})
         } } }
-        rule.onNodeWithText("Free plan").performClick(); assertEquals(1, paywall)
+        rule.onNode(hasClickAction() and hasAnyDescendant(hasText("Free plan"))).performClick(); assertEquals(1, paywall)
         rule.onNodeWithText("Dark").performClick()
         rule.onNodeWithText("Export encrypted backup").performScrollTo().performClick()
         rule.onNodeWithText("Choose file").assertIsNotEnabled()
@@ -157,7 +157,7 @@ class QaComposeTest {
         rule.onNodeWithText("Turn on lock").assertIsNotEnabled()
     }
 
-    @Test fun detailFreeGatesExportOcrEditDeletePage() = runBlocking {
+    @Test fun detailFreeGatesExportOcrEditDeletePage(): Unit = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val repo = VaultRepo(context)
         repo.documents().let { }

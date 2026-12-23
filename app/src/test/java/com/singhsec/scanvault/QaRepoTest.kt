@@ -26,7 +26,7 @@ class QaRepoTest {
     private lateinit var repo: VaultRepo
     private lateinit var dao: VaultDao
 
-    @Before fun setUp() = runBlocking {
+    @Before fun setUp(): Unit = runBlocking {
         context = org.robolectric.RuntimeEnvironment.getApplication()
         repo = VaultRepo(context)
         dao = VaultDb.get(context).dao()
@@ -37,7 +37,7 @@ class QaRepoTest {
     private fun bmp(w: Int = 120, h: Int = 160, color: Int = Color.WHITE): Bitmap =
         Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
 
-    @Test fun documentCrudFoldersFavoritesCascade() = runBlocking {
+    @Test fun documentCrudFoldersFavoritesCascade(): Unit = runBlocking {
         val a = repo.createDocument("Lease")
         val b = repo.createDocument("Receipt")
         assertEquals(2, repo.count())
@@ -53,7 +53,7 @@ class QaRepoTest {
         assertNotNull(repo.document(b))
     }
 
-    @Test fun pageTransformsCropRotateFilter() = runBlocking {
+    @Test fun pageTransformsCropRotateFilter(): Unit = runBlocking {
         val id = repo.createDocument("Page")
         val pageId = repo.addBitmapPage(id, bmp(200, 100, Color.RED))
         var page = repo.pagesOnce(id).single(); assertEquals(pageId, page.id)
@@ -80,7 +80,7 @@ class QaRepoTest {
         Unit
     }
 
-    @Test fun reorderDeleteSplitMergeSignatureTracking() = runBlocking {
+    @Test fun reorderDeleteSplitMergeSignatureTracking(): Unit = runBlocking {
         val id = repo.createDocument("Doc")
         repeat(4) { repo.addBitmapPage(id, bmp()) }
         var pages = repo.pagesOnce(id)
@@ -110,7 +110,7 @@ class QaRepoTest {
         assertEquals(3, repo.pagesOnce(id).size)
     }
 
-    @Test fun pdfExportAllSizesAndEmpty() = runBlocking {
+    @Test fun pdfExportAllSizesAndEmpty(): Unit = runBlocking {
         val empty = repo.createDocument("Empty")
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { repo.buildPdf(repo.document(empty)!!, PageSize.A4, PdfQuality.BALANCED, ByteArrayOutputStream()) }
@@ -138,7 +138,7 @@ class QaRepoTest {
         Unit
     }
 
-    @Test fun backupRoundTripDuplicatesWrongAndCorrupt() = runBlocking {
+    @Test fun backupRoundTripDuplicatesWrongAndCorrupt(): Unit = runBlocking {
         val id = repo.createDocument("Passport")
         repo.updateDocument(repo.document(id)!!.copy(folder = "IDs", tags = "travel", expiryDate = 22000, signaturePage = 0))
         repo.addBitmapPage(id, bmp()); repo.addBitmapPage(id, bmp())
@@ -173,7 +173,7 @@ class QaRepoTest {
         assertTrue(repo.storageBytes() > 0)
     }
 
-    @Test fun settingsStoreRoundTrip() = runBlocking {
+    @Test fun settingsStoreRoundTrip(): Unit = runBlocking {
         val store = SettingsStore(context)
         store.setOnboarded(); store.setDarkMode("DARK"); store.setAutoLock(15)
         store.setFlagSecure(true); store.setReminders(false, 14); store.setProCached(true)

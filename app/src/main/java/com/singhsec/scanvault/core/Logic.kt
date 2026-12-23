@@ -63,7 +63,7 @@ data class OcrGuess(
 
 /** Heuristics over OCR text. Suggestions only — always editable, never silently applied to money/dates without showing the user. */
 object OcrExtract {
-    private val money = Regex("""(?:[$€£]\s*)?(\d{1,3}(?:,\d{3})*(?:\.\d{2})|\d+\.\d{2})""")
+    private val money = Regex("""(?:[$€£]\s*)?(\d{1,3}(?:,\d{3})*(?:\.\d{2})?|\d+\.\d{2})""")
     private val totalLine = Regex("""(?i)\b(grand\s+total|total\s+due|amount\s+due|balance\s+due|total)\b""")
     private val isoDate = Regex("""\b(20\d{2})[-/](0?[1-9]|1[0-2])[-/](0?[1-9]|[12]\d|3[01])\b""")
     private val usDate = Regex("""\b(0?[1-9]|1[0-2])[/-](0?[1-9]|[12]\d|3[01])[/-](20\d{2}|\d{2})\b""")

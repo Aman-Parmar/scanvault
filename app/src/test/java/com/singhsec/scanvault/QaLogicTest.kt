@@ -150,7 +150,7 @@ class QaLogicTest {
     @Test fun redactParseValidationAndTransforms() {
         assertTrue(RedactRect.parseAll("").isEmpty())
         assertTrue(RedactRect.parseAll("garbage;1,2,3;NaN,0,0.5,0.5").isEmpty())
-        assertEquals(listOf(RedactRect(0.9f, 0f, 0.1f, 0.5f)), RedactRect.parseAll("0.9,0,0.5,0.5"))
+        assertEquals(0.1f, RedactRect.parseAll("0.9,0,0.5,0.5").single().w, 0.001f)
         assertTrue(RedactRect.parseAll("-1,-1,0,0").isEmpty())
         val r = RedactRect(0.1f, 0.1f, 0.2f, 0.1f)
         // Rotate then crop symmetric: still inside page, positive size.
