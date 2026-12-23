@@ -294,8 +294,8 @@ fun HomeScreen(
                     value = query, onValueChange = onQuery, modifier = Modifier.fillMaxWidth(),
                     placeholder = {
                         Text(
-                            if (isPro) "Search titles and text inside scans"
-                            else "Search titles — Pro searches inside scans",
+                            if (isPro) "Search titles and text in scans"
+                            else "Search titles · Pro searches scans",
                             fontFamily = Serif, fontStyle = FontStyle.Italic, fontSize = 15.sp,
                         )
                     },
@@ -319,7 +319,7 @@ fun HomeScreen(
                     Hairline()
                     Row(Modifier.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Eyebrow("Free archive · $docCount of 10 folios")
+                            Eyebrow("Free archive · $docCount of 10")
                             Spacer(Modifier.height(5.dp))
                             // Ledger progress: brass portion of a hairline
                             Box(Modifier.fillMaxWidth(0.72f).height(2.dp)
@@ -631,7 +631,7 @@ fun PaywallScreen(
                                 ),
                             )
                             Column(Modifier.weight(1f)) {
-                                if (featured) Eyebrow("The considered choice", color = Archive.BrassBright)
+                                if (featured) Eyebrow("Best value", color = Archive.BrassBright)
                                 Text(offer.title, fontFamily = Serif, fontSize = 20.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (featured) Archive.Ivory else MaterialTheme.colorScheme.onSurface)
@@ -734,14 +734,15 @@ fun LockScreen(onPin: (String) -> Boolean = { false }, onBiometric: () -> Unit =
     LaunchedEffect(showBiometric) { if (showBiometric) onBiometric() }
     Column(
         Modifier.fillMaxSize().background(Archive.Night)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 28.dp).statusBarsPadding().navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(30.dp))
-        Eyebrow("FolioVault", color = Archive.BrassBright)
-        Spacer(Modifier.height(18.dp))
-        VaultDial(Modifier.size(150.dp))
         Spacer(Modifier.height(20.dp))
+        Eyebrow("FolioVault", color = Archive.BrassBright)
+        Spacer(Modifier.height(12.dp))
+        VaultDial(Modifier.size(118.dp))
+        Spacer(Modifier.height(14.dp))
         Text("The vault is locked.", fontFamily = Serif, fontSize = 27.sp, color = Archive.NightInk)
         Spacer(Modifier.height(6.dp))
         TrustLine(
@@ -749,7 +750,7 @@ fun LockScreen(onPin: (String) -> Boolean = { false }, onBiometric: () -> Unit =
             else "Your documents are on this phone, and nowhere else.",
             if (error) Color(0xFFD98A7A) else Archive.NightSoft,
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
         Row(
             Modifier.graphicsLayer { translationX = shakeX },
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -765,13 +766,13 @@ fun LockScreen(onPin: (String) -> Boolean = { false }, onBiometric: () -> Unit =
                 }
             }
         }
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
         listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("", "0", "⌫")).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.padding(vertical = 5.dp)) {
                 row.forEach { key ->
-                    if (key.isEmpty()) Spacer(Modifier.size(68.dp))
+                    if (key.isEmpty()) Spacer(Modifier.size(60.dp))
                     else Box(
-                        Modifier.size(68.dp).clip(CircleShape)
+                        Modifier.size(60.dp).clip(CircleShape)
                             .border(1.dp, Archive.BrassBright.copy(alpha = 0.45f), CircleShape)
                             .clickable {
                                 error = false
@@ -1085,7 +1086,7 @@ fun BackupTrustPreviewScreen(onBack: () -> Unit = {}) {
             item {
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.fillMaxWidth()) {
-                    VaultDial(Modifier.size(132.dp))
+                    VaultDial(Modifier.size(132.dp), accent = Archive.Brass)
                     Spacer(Modifier.height(20.dp))
                     Text("Yours to take\nwith you.", fontFamily = Serif, fontSize = 34.sp,
                         lineHeight = 39.sp, textAlign = TextAlign.Center)
@@ -1157,7 +1158,7 @@ fun SignSharePreviewScreen(onBack: () -> Unit = {}) {
                 ), Modifier.fillMaxSize(), eyebrow = "Contract · Home")
                 Canvas(
                     Modifier.fillMaxWidth(0.52f).height(64.dp)
-                        .align(Alignment.BottomStart).offset(x = 40.dp, y = (-58).dp),
+                        .align(Alignment.BottomStart).offset(x = 40.dp, y = (-118).dp),
                 ) {
                     val ink = Color(0xFF27355C)
                     val sig = androidx.compose.ui.graphics.Path().apply {
@@ -1200,26 +1201,26 @@ fun SignSharePreviewScreen(onBack: () -> Unit = {}) {
 @Composable
 fun WearExpiryPreviewScreen() {
     Column(
-        Modifier.fillMaxSize().background(Archive.Night).padding(horizontal = 30.dp, vertical = 26.dp),
+        Modifier.fillMaxSize().background(Archive.Night).padding(horizontal = 20.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Eyebrow("FolioVault", color = Archive.BrassBright)
-        Spacer(Modifier.height(14.dp))
-        Text("Driver license", fontFamily = Serif, color = Archive.NightInk, fontSize = 21.sp,
+        Spacer(Modifier.height(8.dp))
+        Text("Driver license", fontFamily = Serif, color = Archive.NightInk, fontSize = 19.sp, maxLines = 1,
             textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         ExpiryStamp("Expires in 12 days", ExpiryState.SOON)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
         Box(Modifier.width(48.dp).height(1.dp).background(Archive.NightHairline))
-        Spacer(Modifier.height(14.dp))
-        Text("Washer warranty", fontFamily = Serif, color = Archive.NightSoft, fontSize = 16.sp)
+        Spacer(Modifier.height(9.dp))
+        Text("Washer warranty", fontFamily = Serif, color = Archive.NightSoft, fontSize = 15.sp, maxLines = 1)
         Text("EXPIRES IN 26 DAYS", color = Archive.BrassBright, fontSize = 11.sp,
             fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp,
             style = TextStyle(fontFeatureSettings = "tnum"))
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(12.dp))
         Surface(color = Archive.BrassBright, shape = RoundedCornerShape(50)) {
-            Text("＋ SCAN LATER", Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+            Text("＋ SCAN LATER", Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 color = Archive.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         }
     }
@@ -1229,23 +1230,23 @@ fun WearExpiryPreviewScreen() {
 @Composable
 fun WearTilePreviewScreen() {
     Column(
-        Modifier.fillMaxSize().background(Archive.Night).padding(horizontal = 34.dp, vertical = 30.dp),
+        Modifier.fillMaxSize().background(Archive.Night).padding(horizontal = 24.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("FOLIOVAULT · EXPIRY", color = Archive.BrassBright, fontSize = 13.sp,
+        Text("FOLIOVAULT · EXPIRY", color = Archive.BrassBright, fontSize = 11.sp, maxLines = 1,
             fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
         listOf(
             "Apartment lease 2026" to "EXPIRES IN 5 DAYS",
             "Driver license" to "EXPIRES IN 12 DAYS",
             "Washer warranty" to "EXPIRES IN 26 DAYS",
         ).forEach { (title, label) ->
-            Text(title, fontFamily = Serif, color = Archive.NightInk, fontSize = 19.sp,
+            Text(title, fontFamily = Serif, color = Archive.NightInk, fontSize = 15.5.sp,
                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(label, color = Archive.BrassBright, fontSize = 11.5.sp,
+            Text(label, color = Archive.BrassBright, fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp,
                 style = TextStyle(fontFeatureSettings = "tnum"))
-            Spacer(Modifier.height(13.dp))
+            Spacer(Modifier.height(9.dp))
         }
     }
 }
