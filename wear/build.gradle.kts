@@ -29,5 +29,7 @@ dependencies {
     implementation("androidx.wear.protolayout:protolayout-material3:1.4.2")
     implementation("com.google.android.gms:play-services-wearable:18.2.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
+    implementation("com.google.guava:guava:33.4.0-android")
 }

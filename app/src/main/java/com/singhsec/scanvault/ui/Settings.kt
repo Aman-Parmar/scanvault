@@ -1,0 +1,244 @@
+package com.singhsec.scanvault.ui
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.singhsec.scanvault.core.PinHash
+import com.singhsec.scanvault.data.AppSettings
+import com.singhsec.scanvault.data.SettingsStore
+import com.singhsec.scanvault.data.VaultRepo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+const val PRIVACY_URL = "https://scanvault.singhsec.com/scanvault-privacy"
+const val SUPPORT_URL = "https://scanvault.singhsec.com/scanvault-support"
+const val SUPPORT_EMAIL = "support@singhsec.com"
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    settings: AppSettings, store: SettingsStore, repo: VaultRepo, isPro: Boolean,
+    onBack: () -> Unit, onPaywall: () -> Unit, toast: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var storage by remember { mutableLongStateOf(0L) }
+    var showPin by remember { mutableStateOf(false) }
+    var backupPassword by remember { mutableStateOf("") }
+    var showBackup by remember { mutableStateOf<String?>(null) } // export | import
+    LaunchedEffect(Unit) { storage = withContext(Dispatchers.IO) { repo.storageBytes() } }
+
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        toast(if (granted) "Expiry reminders on." else "Notifications off — reminders can't reach you.")
+    }
+    val backupCreate = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { repo.exportBackup(backupPassword.toCharArray(), it) }
+                toast("Encrypted backup saved. Keep the password safe — it cannot be recovered.")
+            }.onFailure { toast("Backup failed: ${it.message}") }
+        }
+    }
+    val backupOpen = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val n = context.contentResolver.openInputStream(uri)?.use { repo.importBackup(backupPassword.toCharArray(), it) } ?: 0
+                toast("Imported $n document(s) from backup.")
+            }.onFailure { toast("Import failed — wrong password or not a FolioVault backup.") }
+        }
+    }
+
+    Scaffold(topBar = { TopAppBar(title = { Text("Settings") },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } }) }) { pad ->
+        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            item { SectionTitle("Plan") }
+            item {
+                ListItem(
+                    headlineContent = { Text(if (isPro) "FolioVault Pro active" else "Free plan") },
+                    supportingContent = { Text(if (isPro) "Unlimited documents, OCR search, expiry watch, sign & redact, encrypted backup, watch."
+                        else "10 documents, full scanning and export. Pro unlocks the rest.") },
+                    leadingContent = { Icon(Icons.Filled.WorkspacePremium, null) },
+                    modifier = Modifier.clickable { onPaywall() },
+                )
+            }
+            item { SectionTitle("Appearance") }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("SYSTEM" to "System", "LIGHT" to "Light", "DARK" to "Dark").forEach { (v, label) ->
+                        FilterChip(selected = settings.darkMode == v,
+                            onClick = { scope.launch { store.setDarkMode(v) } }, label = { Text(label) })
+                    }
+                }
+            }
+            item { SectionTitle("Vault lock") }
+            item {
+                ListItem(
+                    headlineContent = { Text(if (settings.lockEnabled) "PIN lock on" else "Set a PIN lock") },
+                    supportingContent = { Text("Biometrics can unlock too. PIN is stored only as a salted hash on this phone.") },
+                    leadingContent = { Icon(Icons.Filled.Lock, null) },
+                    trailingContent = {
+                        if (settings.lockEnabled) TextButton(onClick = { scope.launch { store.setLock(false) } }) { Text("Turn off") }
+                    },
+                    modifier = Modifier.clickable { showPin = true },
+                )
+            }
+            item {
+                Column {
+                    Text("Auto-lock after", fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(0 to "Immediately", 1 to "1 min", 5 to "5 min", 15 to "15 min").forEach { (v, label) ->
+                            FilterChip(selected = settings.autoLockMinutes == v,
+                                onClick = { scope.launch { store.setAutoLock(v) } }, label = { Text(label) })
+                        }
+                    }
+                }
+            }
+            item {
+                ListItem(
+                    headlineContent = { Text("Block screenshots & recents preview") },
+                    supportingContent = { Text("FLAG_SECURE: hides document content from screenshots and the app switcher.") },
+                    leadingContent = { Icon(Icons.Filled.VisibilityOff, null) },
+                    trailingContent = {
+                        Switch(settings.flagSecure, { v -> scope.launch { store.setFlagSecure(v) } })
+                    },
+                )
+            }
+            item { SectionTitle("Expiry reminders") }
+            item {
+                ListItem(
+                    headlineContent = { Text("Remind me before documents expire") },
+                    supportingContent = { Text("Checked daily on-device. Best-effort — Android may delay background work.") },
+                    leadingContent = { Icon(Icons.Filled.Notifications, null) },
+                    trailingContent = {
+                        Switch(settings.remindersEnabled, { v ->
+                            scope.launch { store.setReminders(v, settings.reminderDays) }
+                            if (v) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        })
+                    },
+                )
+            }
+            item { SectionTitle("Backup") }
+            item {
+                ListItem(
+                    headlineContent = { Text("Export encrypted backup" + if (!isPro) " (Pro)" else "") },
+                    supportingContent = { Text("Password-encrypted file (AES-256-GCM) you save wherever you like. Plain PDF export is always free.") },
+                    leadingContent = { Icon(Icons.Filled.Backup, null) },
+                    modifier = Modifier.clickable { if (isPro) showBackup = "export" else onPaywall() },
+                )
+            }
+            item {
+                ListItem(
+                    headlineContent = { Text("Import backup") },
+                    supportingContent = { Text("Restores as new documents — never overwrites. Always free: your data is yours.") },
+                    leadingContent = { Icon(Icons.Filled.Restore, null) },
+                    modifier = Modifier.clickable { showBackup = "import" },
+                )
+            }
+            item { SectionTitle("Storage") }
+            item {
+                ListItem(
+                    headlineContent = { Text("Documents on this phone: ${formatBytes(storage)}") },
+                    supportingContent = { Text("Stored in app-private storage. Not backed up to any cloud by FolioVault.") },
+                    leadingContent = { Icon(Icons.Filled.Storage, null) },
+                )
+            }
+            item { SectionTitle("About") }
+            item {
+                ListItem(headlineContent = { Text("Privacy policy") }, supportingContent = { Text(PRIVACY_URL) },
+                    leadingContent = { Icon(Icons.Filled.PrivacyTip, null) },
+                    modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL))) })
+            }
+            item {
+                ListItem(headlineContent = { Text("Support") }, supportingContent = { Text("$SUPPORT_URL · $SUPPORT_EMAIL") },
+                    leadingContent = { Icon(Icons.Filled.SupportAgent, null) },
+                    modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SUPPORT_URL))) })
+            }
+            item {
+                ListItem(headlineContent = { Text("Email support") }, supportingContent = { Text(SUPPORT_EMAIL) },
+                    leadingContent = { Icon(Icons.Filled.Email, null) },
+                    modifier = Modifier.clickable {
+                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$SUPPORT_EMAIL?subject=FolioVault%20support")))
+                    })
+            }
+            item {
+                Text("FolioVault 1.0.0 · No account. No cloud. No ads. No internet permission.\nOCR reads Latin script on-device. Scanning uses Google Play services' document scanner where available; your documents are returned to this app and stored only here.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
+            }
+        }
+    }
+
+    if (showPin) {
+        var pin by remember { mutableStateOf("") }
+        var confirm by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showPin = false }, title = { Text("Set vault PIN") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(pin, { if (it.length <= 4 && it.all(Char::isDigit)) pin = it },
+                        label = { Text("4-digit PIN") }, singleLine = true)
+                    OutlinedTextField(confirm, { if (it.length <= 4 && it.all(Char::isDigit)) confirm = it },
+                        label = { Text("Confirm PIN") }, singleLine = true)
+                    if (pin.length == 4 && confirm.length == 4 && pin != confirm)
+                        Text("PINs don't match.", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                Button(enabled = pin.length == 4 && pin == confirm, onClick = {
+                    val salt = PinHash.newSalt()
+                    scope.launch { store.setLock(true, PinHash.hash(pin, salt), salt) }
+                    showPin = false; toast("Vault lock on.")
+                }) { Text("Turn on lock") }
+            },
+            dismissButton = { TextButton(onClick = { showPin = false }) { Text("Cancel") } },
+        )
+    }
+    showBackup?.let { mode ->
+        AlertDialog(
+            onDismissRequest = { showBackup = null },
+            title = { Text(if (mode == "export") "Encrypted backup" else "Import backup") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(if (mode == "export")
+                        "Choose a strong password. The backup file is AES-256-GCM encrypted (PBKDF2, 210k iterations). Without the password, nobody — including us — can open it."
+                    else "Enter the password used when this backup was created.")
+                    OutlinedTextField(backupPassword, { backupPassword = it }, label = { Text("Backup password") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                Button(enabled = backupPassword.length >= 8, onClick = {
+                    if (mode == "export") backupCreate.launch("foliovault-backup.fvb")
+                    else backupOpen.launch(arrayOf("*/*"))
+                    showBackup = null
+                }) { Text(if (mode == "export") "Choose file" else "Pick backup") }
+            },
+            dismissButton = { TextButton(onClick = { showBackup = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes < 1024 -> "$bytes B"
+    bytes < 1024 * 1024 -> "${bytes / 1024} KB"
+    else -> "%.1f MB".format(bytes / 1024.0 / 1024.0)
+}

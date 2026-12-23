@@ -1,0 +1,329 @@
+package com.singhsec.scanvault.data
+
+import android.content.Context
+import android.graphics.*
+import android.graphics.pdf.PdfDocument
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.singhsec.scanvault.core.BackupCrypto
+import com.singhsec.scanvault.core.OcrExtract
+import com.singhsec.scanvault.core.RedactRect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.*
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+enum class PageSize(val label: String, val wPt: Int, val hPt: Int) {
+    A4("A4", 595, 842), LETTER("Letter", 612, 792), FIT("Fit page", 0, 0)
+}
+enum class PdfQuality(val label: String, val maxDim: Int, val jpeg: Int) {
+    SMALL("Small", 1240, 70), BALANCED("Balanced", 1754, 85), HIGH("High", 2480, 92)
+}
+
+class VaultRepo(private val context: Context) {
+    private val dao = VaultDb.get(context).dao()
+    fun documents() = dao.documents()
+    fun folders() = dao.folders()
+    fun pages(docId: Long) = dao.pages(docId)
+    fun allPages() = dao.allPages()
+    suspend fun count() = dao.documentCount()
+    suspend fun document(id: Long) = dao.document(id)
+    suspend fun pagesOnce(docId: Long) = dao.pagesOnce(docId)
+    suspend fun updateDocument(doc: DocumentEntity) = dao.updateDocument(doc)
+    suspend fun updatePage(page: PageEntity) = dao.updatePage(page)
+
+    private fun docDir(docId: Long) = File(context.filesDir, "docs/$docId").apply { mkdirs() }
+    fun pageFile(page: PageEntity) = File(docDir(page.docId), page.fileName)
+    fun signatureFile(docId: Long) = File(docDir(docId), "signature.png")
+
+    suspend fun createDocument(title: String = "New document"): Long =
+        dao.insertDocument(DocumentEntity(title = title))
+
+    suspend fun deleteDocument(doc: DocumentEntity) {
+        dao.deleteDocument(doc)
+        docDir(doc.id).deleteRecursively()
+    }
+
+    /** Copy an image (scanner/camera/import URI) into the vault as a new page. Returns page id. */
+    suspend fun addImagePage(docId: Long, uri: Uri): Long = withContext(Dispatchers.IO) {
+        val bitmap = decodeSampled(uri) ?: throw IOException("Could not read image")
+        addBitmapPage(docId, bitmap)
+    }
+
+    suspend fun addBitmapPage(docId: Long, bitmap: Bitmap): Long = withContext(Dispatchers.IO) {
+        val name = "p${System.nanoTime()}.jpg"
+        FileOutputStream(File(docDir(docId), name)).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        val pos = dao.pagesOnce(docId).size
+        dao.insertPage(PageEntity(docId = docId, position = pos, fileName = name))
+    }
+
+    /** Import a PDF: render each page to an image page (on-device PdfRenderer). */
+    suspend fun importPdf(docId: Long, uri: Uri): Int = withContext(Dispatchers.IO) {
+        val pfd: ParcelFileDescriptor = context.contentResolver.openFileDescriptor(uri, "r")
+            ?: throw IOException("Could not open PDF")
+        var added = 0
+        pfd.use {
+            val renderer = PdfRenderer(it)
+            renderer.use { r ->
+                for (i in 0 until r.pageCount) {
+                    r.openPage(i).use { page ->
+                        val scale = 1754f / maxOf(page.width, 1)
+                        val w = (page.width * scale).toInt().coerceAtLeast(1)
+                        val h = (page.height * scale).toInt().coerceAtLeast(1)
+                        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                        bmp.eraseColor(Color.WHITE)
+                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        addBitmapPage(docId, bmp)
+                        added++
+                    }
+                }
+            }
+        }
+        added
+    }
+
+    private fun decodeSampled(uri: Uri, maxDim: Int = 2480): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDim) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+    }
+
+    fun loadBitmap(page: PageEntity, maxDim: Int = 1600): Bitmap? {
+        val f = pageFile(page); if (!f.exists()) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.absolutePath, bounds)
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDim) sample *= 2
+        val raw = BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        return applyPageTransforms(raw, page)
+    }
+
+    /** Rotation + filter, as shown in the app and burned into exports. */
+    fun applyPageTransforms(src: Bitmap, page: PageEntity): Bitmap {
+        var bmp = src
+        if (page.rotation % 360 != 0) {
+            val m = Matrix().apply { postRotate(page.rotation.toFloat()) }
+            bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+        }
+        return when (page.filter) {
+            "BW" -> filterBitmap(bmp, ColorMatrix().apply { setSaturation(0f) }, threshold = true)
+            "ENHANCE" -> filterBitmap(bmp, ColorMatrix(floatArrayOf(
+                1.25f, 0f, 0f, 0f, -28f, 0f, 1.25f, 0f, 0f, -28f, 0f, 0f, 1.25f, 0f, -28f, 0f, 0f, 0f, 1f, 0f)))
+            else -> bmp
+        }
+    }
+
+    private fun filterBitmap(src: Bitmap, matrix: ColorMatrix, threshold: Boolean = false): Bitmap {
+        val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val paint = Paint().apply { colorFilter = ColorMatrixColorFilter(matrix) }
+        canvas.drawBitmap(src, 0f, 0f, paint)
+        if (threshold) { // crisp B/W document look
+            val px = IntArray(out.width * out.height)
+            out.getPixels(px, 0, out.width, 0, 0, out.width, out.height)
+            for (i in px.indices) {
+                val p = px[i]
+                val lum = (Color.red(p) * 0.299 + Color.green(p) * 0.587 + Color.blue(p) * 0.114)
+                px[i] = if (lum > 165) Color.WHITE else Color.BLACK
+            }
+            out.setPixels(px, 0, out.width, 0, 0, out.width, out.height)
+        }
+        return out
+    }
+
+    /** Crop by insets (0..0.45 each side) — rewrites the page file. */
+    suspend fun cropPage(page: PageEntity, left: Float, top: Float, right: Float, bottom: Float) = withContext(Dispatchers.IO) {
+        val raw = BitmapFactory.decodeFile(pageFile(page).absolutePath) ?: return@withContext
+        val x = (raw.width * left).toInt(); val y = (raw.height * top).toInt()
+        val w = (raw.width * (1 - left - right)).toInt().coerceAtLeast(10)
+        val h = (raw.height * (1 - top - bottom)).toInt().coerceAtLeast(10)
+        val cropped = Bitmap.createBitmap(raw, x, y, w, h)
+        FileOutputStream(pageFile(page)).use { cropped.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+    }
+
+    suspend fun reorderPages(docId: Long, ordered: List<PageEntity>) {
+        ordered.forEachIndexed { i, p -> if (p.position != i) dao.updatePage(p.copy(position = i)) }
+    }
+
+    suspend fun deletePage(page: PageEntity) {
+        dao.deletePage(page); pageFile(page).delete()
+        reorderPages(page.docId, dao.pagesOnce(page.docId))
+    }
+
+    /** Merge [otherId]'s pages into [docId] (files moved), then delete the other document. */
+    suspend fun mergeDocuments(docId: Long, otherId: Long) = withContext(Dispatchers.IO) {
+        val otherPages = dao.pagesOnce(otherId)
+        var pos = dao.pagesOnce(docId).size
+        for (p in otherPages) {
+            val name = "p${System.nanoTime()}.jpg"
+            pageFile(p).copyTo(File(docDir(docId), name), overwrite = true)
+            dao.insertPage(p.copy(id = 0, docId = docId, position = pos++, fileName = name))
+        }
+        dao.document(otherId)?.let { deleteDocument(it) }
+    }
+
+    /** Split pages after [atIndex] into a new document. Returns new doc id or null. */
+    suspend fun splitDocument(doc: DocumentEntity, atIndex: Int): Long? = withContext(Dispatchers.IO) {
+        val pages = dao.pagesOnce(doc.id)
+        if (atIndex < 0 || atIndex >= pages.size - 1) return@withContext null
+        val newId = dao.insertDocument(doc.copy(id = 0, title = doc.title + " (part 2)", createdAt = System.currentTimeMillis()))
+        pages.drop(atIndex + 1).forEachIndexed { i, p ->
+            val name = "p${System.nanoTime()}.jpg"
+            pageFile(p).copyTo(File(docDir(newId), name), overwrite = true)
+            dao.insertPage(p.copy(id = 0, docId = newId, position = i, fileName = name))
+            dao.deletePage(p); pageFile(p).delete()
+        }
+        newId
+    }
+
+    /** On-device OCR (bundled ML Kit model) for one page; stores text on the page. */
+    suspend fun ocrPage(page: PageEntity): String {
+        val bmp = withContext(Dispatchers.IO) { loadBitmap(page, 2480) } ?: return ""
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        val text = suspendCancellableCoroutine<String> { cont ->
+            recognizer.process(InputImage.fromBitmap(bmp, 0))
+                .addOnSuccessListener { cont.resume(it.text) }
+                .addOnFailureListener { cont.resumeWithException(it) }
+        }
+        dao.updatePage(page.copy(ocrText = text))
+        return text
+    }
+
+    /** OCR all pages, then fill empty metadata from heuristics. Returns the guess for UI confirmation. */
+    suspend fun ocrDocument(doc: DocumentEntity): com.singhsec.scanvault.core.OcrGuess {
+        val pages = dao.pagesOnce(doc.id)
+        val all = StringBuilder()
+        for (p in pages) all.appendLine(if (p.ocrText.isBlank()) runCatching { ocrPage(p) }.getOrDefault("") else p.ocrText)
+        val guess = OcrExtract.guess(all.toString())
+        dao.updateDocument(doc.copy(
+            title = if (doc.title.startsWith("New document") || doc.title.startsWith("Scan ")) guess.title ?: doc.title else doc.title,
+            type = if (doc.type == "OTHER") guess.type.name else doc.type,
+            total = doc.total ?: guess.total,
+            docDate = doc.docDate ?: guess.date?.toEpochDay(),
+            expiryDate = doc.expiryDate ?: guess.expiry?.toEpochDay(),
+        ))
+        return guess
+    }
+
+    /**
+     * Build a PDF. Pages are rendered images (filters/rotation applied), redactions are
+     * burned in as black boxes, signature stamped if set. No hidden text layer carries
+     * redacted content.
+     */
+    suspend fun buildPdf(doc: DocumentEntity, size: PageSize, quality: PdfQuality, out: OutputStream) = withContext(Dispatchers.IO) {
+        val pages = dao.pagesOnce(doc.id)
+        val pdf = PdfDocument()
+        val sig = signatureFile(doc.id).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.absolutePath) }
+        pages.forEachIndexed { index, page ->
+            val bmp = loadBitmap(page, quality.maxDim) ?: return@forEachIndexed
+            val (pw, ph) = if (size == PageSize.FIT) {
+                val scale = 612f / bmp.width; 612 to (bmp.height * scale).toInt().coerceAtLeast(1)
+            } else size.wPt to size.hPt
+            val info = PdfDocument.PageInfo.Builder(pw, ph, index + 1).create()
+            val pdfPage = pdf.startPage(info)
+            val canvas = pdfPage.canvas
+            canvas.drawColor(Color.WHITE)
+            val margin = if (size == PageSize.FIT) 0f else 24f
+            val availW = pw - margin * 2; val availH = ph - margin * 2
+            val scale = minOf(availW / bmp.width, availH / bmp.height)
+            val dw = bmp.width * scale; val dh = bmp.height * scale
+            val dx = (pw - dw) / 2; val dy = (ph - dh) / 2
+            canvas.drawBitmap(bmp, null, RectF(dx, dy, dx + dw, dy + dh), Paint(Paint.FILTER_BITMAP_FLAG))
+            // Burn redactions
+            val black = Paint().apply { color = Color.BLACK; style = Paint.Style.FILL }
+            for (r in RedactRect.parseAll(page.redactions)) {
+                canvas.drawRect(dx + r.x * dw, dy + r.y * dh, dx + (r.x + r.w) * dw, dy + (r.y + r.h) * dh, black)
+            }
+            if (sig != null && doc.signaturePage == index) {
+                val sw = dw * 0.38f; val sh = sw * sig.height / sig.width
+                canvas.drawBitmap(sig, null, RectF(dx + dw - sw - 12f, dy + dh - sh - 12f, dx + dw - 12f, dy + dh - 12f), Paint(Paint.FILTER_BITMAP_FLAG))
+            }
+            pdf.finishPage(pdfPage)
+        }
+        pdf.writeTo(out); pdf.close()
+    }
+
+    fun storageBytes(): Long =
+        File(context.filesDir, "docs").walkTopDown().filter { it.isFile }.sumOf { it.length() }
+
+    /** Encrypted backup: ZIP(documents.json + page files + signatures) → AES-256-GCM. */
+    suspend fun exportBackup(password: CharArray, out: OutputStream) = withContext(Dispatchers.IO) {
+        val docs = dao.documentsOnce(); val pages = dao.allPagesOnce()
+        val json = JSONObject()
+        json.put("version", 1)
+        json.put("documents", JSONArray(docs.map { d -> JSONObject().apply {
+            put("id", d.id); put("title", d.title); put("type", d.type); put("folder", d.folder)
+            put("tags", d.tags); put("favorite", d.favorite); put("createdAt", d.createdAt)
+            d.docDate?.let { put("docDate", it) }; d.expiryDate?.let { put("expiryDate", it) }
+            d.total?.let { put("total", it) }; put("notes", d.notes); put("signaturePage", d.signaturePage)
+        } }))
+        json.put("pages", JSONArray(pages.map { p -> JSONObject().apply {
+            put("docId", p.docId); put("position", p.position); put("fileName", p.fileName)
+            put("ocrText", p.ocrText); put("rotation", p.rotation); put("filter", p.filter); put("redactions", p.redactions)
+        } }))
+        val zipBytes = ByteArrayOutputStream()
+        ZipOutputStream(zipBytes).use { zip ->
+            zip.putNextEntry(ZipEntry("documents.json")); zip.write(json.toString().toByteArray()); zip.closeEntry()
+            for (p in pages) {
+                val f = pageFile(p); if (!f.exists()) continue
+                zip.putNextEntry(ZipEntry("docs/${p.docId}/${p.fileName}")); f.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
+            }
+            for (d in docs) {
+                val sig = signatureFile(d.id); if (!sig.exists()) continue
+                zip.putNextEntry(ZipEntry("docs/${d.id}/signature.png")); sig.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
+            }
+        }
+        out.write(BackupCrypto.encrypt(zipBytes.toByteArray(), password)); out.flush()
+    }
+
+    /** Import a backup as NEW documents (never overwrites). Returns documents imported. */
+    suspend fun importBackup(password: CharArray, input: InputStream): Int = withContext(Dispatchers.IO) {
+        val plain = BackupCrypto.decrypt(input.readBytes(), password)
+        val files = mutableMapOf<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(plain)).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) { files[entry.name] = zip.readBytes(); entry = zip.nextEntry }
+        }
+        val json = JSONObject(String(files["documents.json"] ?: throw IOException("Backup missing metadata")))
+        val docsJson = json.getJSONArray("documents"); val pagesJson = json.getJSONArray("pages")
+        val idMap = mutableMapOf<Long, Long>()
+        for (i in 0 until docsJson.length()) {
+            val d = docsJson.getJSONObject(i)
+            val newId = dao.insertDocument(DocumentEntity(
+                title = d.optString("title", "Imported document"), type = d.optString("type", "OTHER"),
+                folder = d.optString("folder", "Inbox"), tags = d.optString("tags"),
+                favorite = d.optBoolean("favorite"), createdAt = d.optLong("createdAt", System.currentTimeMillis()),
+                docDate = if (d.has("docDate")) d.optLong("docDate") else null,
+                expiryDate = if (d.has("expiryDate")) d.optLong("expiryDate") else null,
+                total = if (d.has("total")) d.optString("total") else null,
+                notes = d.optString("notes"), signaturePage = d.optInt("signaturePage", -1),
+            ))
+            idMap[d.optLong("id")] = newId
+            files["docs/${d.optLong("id")}/signature.png"]?.let { signatureFile(newId).writeBytes(it) }
+        }
+        for (i in 0 until pagesJson.length()) {
+            val p = pagesJson.getJSONObject(i)
+            val newDoc = idMap[p.optLong("docId")] ?: continue
+            val name = "p${System.nanoTime()}.jpg"
+            files["docs/${p.optLong("docId")}/${p.optString("fileName")}"]?.let { File(docDir(newDoc), name).writeBytes(it) } ?: continue
+            dao.insertPage(PageEntity(docId = newDoc, position = p.optInt("position"), fileName = name,
+                ocrText = p.optString("ocrText"), rotation = p.optInt("rotation"),
+                filter = p.optString("filter", "COLOR"), redactions = p.optString("redactions")))
+        }
+        idMap.size
+    }
+}
