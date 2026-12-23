@@ -90,7 +90,7 @@ class QaLogicTest {
         assertEquals(listOf(1, 2, 3), PageOps.move(listOf(1, 2, 3), 0, 9))
         assertEquals(listOf(1, 2, 3), PageOps.move(listOf(1, 2, 3), 1, 1))
         assertEquals(listOf(3, 1, 2), PageOps.move(listOf(1, 2, 3), 2, 0))
-        assertEquals(emptyList<Int>(), PageOps.merge(emptyList(), emptyList()))
+        assertEquals(emptyList<Int>(), PageOps.merge(emptyList<Int>(), emptyList()))
         assertNull(PageOps.split(listOf(1), 0)); assertNull(PageOps.split(listOf(1, 2), -1))
         assertEquals(listOf(1) to listOf(2), PageOps.split(listOf(1, 2), 0))
         assertEquals(listOf(1, 2), PageOps.remove(listOf(1, 2), 5))
