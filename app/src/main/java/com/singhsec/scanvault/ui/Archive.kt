@@ -123,10 +123,10 @@ val DocumentText = TextStyle(
 )
 
 fun archiveTypography(): Typography = Typography(
-    displayLarge = TextStyle(Serif, FontWeight.Medium, 36.sp, 40.sp, letterSpacing = (-0.36).sp),
-    displayMedium = TextStyle(Serif, FontWeight.Medium, 32.sp, 36.sp, letterSpacing = (-0.32).sp),
-    displaySmall = TextStyle(Serif, FontWeight.Medium, 28.sp, 32.sp, letterSpacing = (-0.28).sp),
-    headlineLarge = TextStyle(Serif, FontWeight.SemiBold, 22.sp, 26.sp, letterSpacing = (-0.22).sp),
+    displayLarge = TextStyle(fontFamily = Serif, fontWeight = FontWeight.Medium, fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-0.36).sp),
+    displayMedium = TextStyle(fontFamily = Serif, fontWeight = FontWeight.Medium, fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = (-0.32).sp),
+    displaySmall = TextStyle(fontFamily = Serif, fontWeight = FontWeight.Medium, fontSize = 28.sp, lineHeight = 32.sp, letterSpacing = (-0.28).sp),
+    headlineLarge = TextStyle(fontFamily = Serif, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 26.sp, letterSpacing = (-0.22).sp),
     headlineMedium = TextStyle(fontFamily = Serif, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp),
     headlineSmall = TextStyle(fontFamily = Serif, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 22.sp),
     titleLarge = TextStyle(fontFamily = Serif, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp),
