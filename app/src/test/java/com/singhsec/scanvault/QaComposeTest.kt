@@ -139,6 +139,7 @@ class QaComposeTest {
 
     @Config(sdk = [35], qualifiers = "w420dp-h1800dp-320dpi")
     @Test fun settingsAppearanceBackupAndPinDialogs() {
+        rule.mainClock.autoAdvance = false
         val context = RuntimeEnvironment.getApplication()
         val store = SettingsStore(context); val repo = VaultRepo(context)
         var paywall = 0
@@ -181,7 +182,7 @@ class QaComposeTest {
         } } }
         rule.onNodeWithText("Detail doc").assertIsDisplayed()
         rule.onNodeWithContentDescription("Sign").performClick(); assertEquals(1, paywall)
-        rule.onNodeWithContentDescription("Redact page (Pro)").performScrollTo().performClick()
+        rule.onAllNodesWithContentDescription("Redact page (Pro)").onFirst().performScrollTo().performClick()
         assertEquals(2, paywall)
         rule.onNodeWithContentDescription("Share PDF").performScrollTo().performClick()
         rule.onNodeWithText("Export PDF").assertIsDisplayed()

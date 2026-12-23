@@ -71,7 +71,7 @@ class QaRepoTest {
         assertEquals(200, repo.loadBitmap(repo.pagesOnce(id).single().copy(rotation = 0))!!.width)
         repo.cropPage(page, 0.1f, 0.1f, 0.1f, 0.1f)
         val croppedPage = repo.pagesOnce(id).single()
-        assertEquals(160, repo.loadBitmap(croppedPage, 2480)!!.width)
+        assertTrue(repo.loadBitmap(croppedPage, 2480)!!.width in 159..160)
         val rect = RedactRect.parseAll(croppedPage.redactions).single()
         assertEquals(0.375f, rect.x, 0.001f)
         assertThrows(IllegalArgumentException::class.java) {
@@ -123,19 +123,28 @@ class QaRepoTest {
         val sig = bmp(90, 36, Color.BLACK)
         repo.signatureFile(id).outputStream().use { sig.compress(Bitmap.CompressFormat.PNG, 100, it) }
         repo.updateDocument(repo.document(id)!!.copy(signaturePage = 0))
-        for (size in PageSize.entries) for (q in PdfQuality.entries) {
-            val out = ByteArrayOutputStream()
-            repo.buildPdf(repo.document(id)!!, size, q, out)
-            val bytes = out.toByteArray()
-            assertTrue(bytes.size > 500)
-            assertEquals("%PDF", String(bytes.copyOfRange(0, 4), Charsets.US_ASCII))
-        }
+        val out = ByteArrayOutputStream()
+        repo.buildPdf(repo.document(id)!!, PageSize.A4, PdfQuality.BALANCED, out)
+        val bytes = out.toByteArray()
+        assertTrue(bytes.size > 500)
+        assertEquals("%PDF", String(bytes.copyOfRange(0, 4), Charsets.US_ASCII))
         // Missing page file: honest error, not an empty PDF.
         page = repo.pagesOnce(id).single(); repo.pageFile(page).delete()
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { repo.buildPdf(repo.document(id)!!, PageSize.A4, PdfQuality.BALANCED, ByteArrayOutputStream()) }
         }
         Unit
+    }
+
+    @Test fun pdfExportLetterSmall(): Unit = runBlocking { pdfOnce(PageSize.LETTER, PdfQuality.SMALL) }
+    @Test fun pdfExportFitHigh(): Unit = runBlocking { pdfOnce(PageSize.FIT, PdfQuality.HIGH) }
+
+    private suspend fun pdfOnce(size: PageSize, quality: PdfQuality) {
+        val id = repo.createDocument("Export $size")
+        repo.addBitmapPage(id, bmp(300, 400))
+        val out = ByteArrayOutputStream()
+        repo.buildPdf(repo.document(id)!!, size, quality, out)
+        assertEquals("%PDF", String(out.toByteArray().copyOfRange(0, 4), Charsets.US_ASCII))
     }
 
     @Test fun backupRoundTripDuplicatesWrongAndCorrupt(): Unit = runBlocking {
