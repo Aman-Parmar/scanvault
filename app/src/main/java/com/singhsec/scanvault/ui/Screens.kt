@@ -40,10 +40,10 @@ fun FolioTheme(dark: Boolean, content: @Composable () -> Unit) {
         secondary = Archive.NightSoft, onSecondary = Archive.Night,
         background = Archive.Night, onBackground = Archive.NightInk,
         surface = Archive.NightSheet, onSurface = Archive.NightInk,
-        surfaceVariant = Color(0xFF2A2519), onSurfaceVariant = Archive.NightSoft,
-        primaryContainer = Color(0xFF3A2F16), onPrimaryContainer = Archive.BrassPale,
-        secondaryContainer = Color(0xFF2A2519), onSecondaryContainer = Archive.NightInk,
-        tertiaryContainer = Color(0xFF2A2519), onTertiaryContainer = Archive.NightInk,
+        surfaceVariant = Color(0xFF2B2318), onSurfaceVariant = Archive.NightSoft,
+        primaryContainer = Color(0xFF3A2C14), onPrimaryContainer = Archive.BrassPale,
+        secondaryContainer = Color(0xFF2B2318), onSecondaryContainer = Archive.NightInk,
+        tertiaryContainer = Color(0xFF2B2318), onTertiaryContainer = Archive.NightInk,
         outline = Archive.NightFaint, outlineVariant = Archive.NightHairline,
         error = Color(0xFFD98A7A),
     ) else lightColorScheme(
@@ -51,10 +51,10 @@ fun FolioTheme(dark: Boolean, content: @Composable () -> Unit) {
         secondary = Archive.Brass, onSecondary = Color.White,
         background = Archive.Ivory, onBackground = Archive.Ink,
         surface = Archive.Sheet, onSurface = Archive.Ink,
-        surfaceVariant = Color(0xFFECE2CC), onSurfaceVariant = Archive.InkSoft,
+        surfaceVariant = Color(0xFFEFE4CC), onSurfaceVariant = Archive.InkSoft,
         primaryContainer = Archive.BrassPale, onPrimaryContainer = Archive.Ink,
-        secondaryContainer = Color(0xFFECE2CC), onSecondaryContainer = Archive.Ink,
-        tertiaryContainer = Color(0xFFECE2CC), onTertiaryContainer = Archive.Ink,
+        secondaryContainer = Color(0xFFEFE4CC), onSecondaryContainer = Archive.Ink,
+        tertiaryContainer = Color(0xFFEFE4CC), onTertiaryContainer = Archive.Ink,
         outline = Archive.InkFaint, outlineVariant = Archive.Hairline,
         error = Archive.Oxblood,
     )
@@ -63,8 +63,8 @@ fun FolioTheme(dark: Boolean, content: @Composable () -> Unit) {
         typography = archiveTypography(),
         shapes = Shapes(
             extraSmall = RoundedCornerShape(2.dp), small = RoundedCornerShape(4.dp),
-            medium = RoundedCornerShape(6.dp), large = RoundedCornerShape(8.dp),
-            extraLarge = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(6.dp), large = RoundedCornerShape(6.dp),
+            extraLarge = RoundedCornerShape(6.dp),
         ),
         content = content,
     )
@@ -120,7 +120,7 @@ fun DocCard(
                 Box(Modifier.width(7.dp).fillMaxHeight().background(Archive.spine(doc.type)))
                 Column(Modifier.weight(1f).padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Eyebrow("${doc.type.label} · ${doc.folder}", color = Archive.spine(doc.type, dark),
+                        Eyebrow(if (doc.folder == doc.type.label || doc.folder == doc.type.label + "s") doc.type.label else "${doc.type.label} · ${doc.folder}", color = Archive.spine(doc.type, dark),
                             modifier = Modifier.weight(1f))
                         IconButton(onClick = onFavorite, modifier = Modifier.size(40.dp)) {
                             Icon(
@@ -137,7 +137,7 @@ fun DocCard(
                         Spacer(Modifier.height(3.dp))
                         HighlightedText(
                             doc.snippet, query,
-                            style = TextStyle(fontFamily = Serif, fontStyle = FontStyle.Italic, fontSize = 13.5.sp, lineHeight = 18.sp),
+                            style = TextStyle(fontFamily = Sans, fontSize = 13.sp, lineHeight = 18.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -161,7 +161,7 @@ fun DocCard(
                             ExpiryStamp(it, doc.expiryState)
                             if (doc.expiryDateLabel.isNotBlank()) {
                                 Spacer(Modifier.width(10.dp))
-                                Text(doc.expiryDateLabel, fontSize = 11.5.sp,
+                                Text(doc.expiryDateLabel, fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = TextStyle(fontFeatureSettings = "tnum"))
                             }
@@ -177,7 +177,7 @@ fun DocCard(
 @Composable
 private fun ScanDock(onScan: () -> Unit, onImport: () -> Unit, onCamera: () -> Unit) {
     val dark = MaterialTheme.colorScheme.background == Archive.Night
-    Surface(color = if (dark) Color(0xFF1E1A12) else Archive.Ink) {
+    Surface(color = if (dark) Color(0xFF211A14) else Archive.Ink) {
         Column {
             Box(Modifier.fillMaxWidth().height(1.5.dp).background(Archive.BrassBright.copy(alpha = 0.8f)))
             Row(
@@ -201,7 +201,7 @@ private fun ScanDock(onScan: () -> Unit, onImport: () -> Unit, onCamera: () -> U
                         Icon(Icons.Filled.DocumentScanner, null, tint = Archive.Ink, modifier = Modifier.size(30.dp))
                     }
                     Text("SCAN", color = Archive.BrassBright, fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold, letterSpacing = 2.5.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 3.sp,
                         modifier = Modifier.offset(y = (-8).dp))
                 }
                 DockAction(Icons.Filled.PhotoCamera, "Camera", Modifier.weight(1f), onCamera)
@@ -219,8 +219,8 @@ private fun DockAction(icon: ImageVector, label: String, modifier: Modifier, onC
     ) {
         Icon(icon, null, tint = Archive.BrassPale, modifier = Modifier.size(23.dp))
         Spacer(Modifier.height(3.dp))
-        Text(label.uppercase(), color = Archive.BrassPale, fontSize = 10.sp,
-            fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+        Text(label.uppercase(), color = Archive.BrassPale, fontSize = 11.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
     }
 }
 
@@ -237,7 +237,7 @@ private fun FolderTabs(folders: List<String>, selected: String?, onFolder: (Stri
             ) {
                 Text(
                     (folder ?: "All").uppercase(),
-                    fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp,
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp,
                     color = if (isSelected) MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                 )
@@ -265,16 +265,14 @@ fun HomeScreen(
     ) { pad ->
         LazyColumn(
             Modifier.padding(pad).fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
                 Column(Modifier.statusBarsPadding().padding(top = 10.dp)) {
                     Row(verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f)) {
-                            Eyebrow("The private archive")
-                            Spacer(Modifier.height(4.dp))
-                            Text("FolioVault", fontFamily = Serif, fontSize = 40.sp, lineHeight = 42.sp)
+                            Text("FolioVault", fontFamily = Serif, fontWeight = FontWeight.Medium, fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-0.36).sp)
                             TrustLine("Your documents, only on this phone.",
                                 MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -296,7 +294,7 @@ fun HomeScreen(
                         Text(
                             if (isPro) "Search titles and text in scans"
                             else "Search titles · Pro searches scans",
-                            fontFamily = Serif, fontStyle = FontStyle.Italic, fontSize = 15.sp,
+                            fontFamily = Sans, fontSize = 15.sp,
                         )
                     },
                     leadingIcon = { Icon(Icons.Filled.Search, null, tint = Archive.Brass) },
@@ -319,7 +317,7 @@ fun HomeScreen(
                     Hairline()
                     Row(Modifier.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Eyebrow("Free archive · $docCount of 10")
+                            Text("Free · $docCount of 10 documents", fontFamily = Sans, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(fontFeatureSettings = "tnum"))
                             Spacer(Modifier.height(5.dp))
                             // Ledger progress: brass portion of a hairline
                             Box(Modifier.fillMaxWidth(0.72f).height(2.dp)
@@ -329,10 +327,10 @@ fun HomeScreen(
                             }
                             Spacer(Modifier.height(5.dp))
                             Text("Unlimited folios · OCR search · expiry watch",
-                                fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("PRO", color = Archive.Brass, fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp, letterSpacing = 2.sp)
+                            fontSize = 13.sp, letterSpacing = 1.1.sp)
                         Icon(Icons.Filled.ChevronRight, null, tint = Archive.Brass, modifier = Modifier.size(20.dp))
                     }
                     Hairline()
@@ -340,8 +338,7 @@ fun HomeScreen(
             }
             if (docs.isNotEmpty()) item {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Eyebrow(if (query.isNotBlank()) "Found in the archive" else "In the archive",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text(if (query.isNotBlank()) "Results" else "Documents", fontFamily = Sans, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                     Text("${docs.size}", fontFamily = Serif, fontSize = 15.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = TextStyle(fontFeatureSettings = "tnum"))
@@ -393,12 +390,12 @@ fun HomeScreen(
 @Composable
 fun OnboardingScreen(onDone: () -> Unit = {}, onScan: () -> Unit = onDone) {
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 28.dp).statusBarsPadding().navigationBarsPadding()
+        Modifier.fillMaxSize().padding(horizontal = 24.dp).statusBarsPadding().navigationBarsPadding()
             .verticalScroll(rememberScrollState()),
     ) {
         Spacer(Modifier.height(22.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Eyebrow("FolioVault", modifier = Modifier.weight(1f))
+            Spacer(Modifier.weight(1f))
             TextButton(onClick = onDone) {
                 Text("Skip", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -408,7 +405,7 @@ fun OnboardingScreen(onDone: () -> Unit = {}, onScan: () -> Unit = onDone) {
             VaultDial(Modifier.size(190.dp))
         }
         Spacer(Modifier.height(34.dp))
-        Text("Scan. Search.\nLocked.", fontFamily = Serif, fontSize = 38.sp, lineHeight = 42.sp)
+        Text("Scan. Search.\nLocked.", fontFamily = Serif, fontWeight = FontWeight.Medium, fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-0.36).sp)
         Spacer(Modifier.height(12.dp))
         TrustLine("No account. No cloud. Only on this phone.",
             MaterialTheme.colorScheme.onSurfaceVariant)
@@ -438,7 +435,7 @@ fun ExpiryScreen(docs: List<UiDoc>, onBack: () -> Unit = {}, onDoc: (UiDoc) -> U
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Eyebrow("Expiry ledger") },
+                title = { Text("Expiry ledger", fontFamily = Sans, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -446,7 +443,7 @@ fun ExpiryScreen(docs: List<UiDoc>, onBack: () -> Unit = {}, onDoc: (UiDoc) -> U
     ) { pad ->
         LazyColumn(
             Modifier.padding(pad).fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
         ) {
             item {
                 Text(
@@ -490,14 +487,14 @@ fun ExpiryScreen(docs: List<UiDoc>, onBack: () -> Unit = {}, onDoc: (UiDoc) -> U
                             )
                             Text(
                                 when { days == null -> ""; days < 0 -> "DAYS AGO"; days == 0L -> "TODAY"; days == 1L -> "DAY"; else -> "DAYS" },
-                                fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp,
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Box(Modifier.width(5.dp).height(52.dp).background(Archive.spine(doc.type)))
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Eyebrow("${doc.type.label} · ${doc.folder}", color = Archive.spine(doc.type, MaterialTheme.colorScheme.background == Archive.Night))
+                            Eyebrow(if (doc.folder == doc.type.label || doc.folder == doc.type.label + "s") doc.type.label else "${doc.type.label} · ${doc.folder}", color = Archive.spine(doc.type, MaterialTheme.colorScheme.background == Archive.Night))
                             Spacer(Modifier.height(2.dp))
                             Text(doc.title, fontFamily = Serif, fontSize = 19.sp, lineHeight = 23.sp,
                                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -543,7 +540,7 @@ fun PaywallScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Eyebrow("FolioVault Pro") },
+                title = { Text("FolioVault Pro", fontFamily = Sans, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
                 actions = { IconButton(onClick = onBack) { Icon(Icons.Filled.Close, "Close") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -586,7 +583,7 @@ fun PaywallScreen(
                                 drawPath(p, Archive.BrassBright)
                             }
                             Spacer(Modifier.width(14.dp))
-                            Text(feature, fontFamily = Serif, fontSize = 16.5.sp, lineHeight = 21.sp)
+                            Text(feature, fontFamily = Serif, fontSize = 17.sp, lineHeight = 21.sp)
                         }
                         Hairline()
                     }
@@ -640,7 +637,7 @@ fun PaywallScreen(
                                     color = if (featured) Archive.BrassBright else Archive.Brass,
                                     style = TextStyle(fontFeatureSettings = "tnum"),
                                 )
-                                Text(offer.detail, fontSize = 12.5.sp, lineHeight = 17.sp,
+                                Text(offer.detail, fontSize = 13.sp, lineHeight = 17.sp,
                                     color = if (featured) Archive.BrassPale
                                     else MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -654,7 +651,7 @@ fun PaywallScreen(
                 }
                 if (selected?.hasTrial == true) item {
                     Column {
-                        Eyebrow("How the trial runs", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Trial", fontFamily = Sans, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(10.dp))
                         listOf(
                             "Today" to "Trial starts. Nothing charged.",
@@ -702,7 +699,7 @@ fun PaywallScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             TextButton(onClick = onRestore) {
-                                Text("Restore purchases", color = Archive.Brass, letterSpacing = 1.sp)
+                                Text("Restore purchases", color = Archive.Brass, letterSpacing = 1.1.sp)
                             }
                             TextButton(onClick = onBack) {
                                 Text("Not now", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -714,7 +711,7 @@ fun PaywallScreen(
             item {
                 Text(
                     "Google Play shows the final price for your region before you confirm. Subscriptions renew automatically until cancelled in Google Play. Your documents, exports and backups are never locked, Pro or not.",
-                    fontSize = 11.5.sp, lineHeight = 16.sp,
+                    fontSize = 12.sp, lineHeight = 16.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -735,7 +732,7 @@ fun LockScreen(onPin: (String) -> Boolean = { false }, onBiometric: () -> Unit =
     Column(
         Modifier.fillMaxSize().background(Archive.Night)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 28.dp).statusBarsPadding().navigationBarsPadding(),
+            .padding(horizontal = 24.dp).statusBarsPadding().navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(20.dp))
@@ -808,12 +805,12 @@ fun LockScreen(onPin: (String) -> Boolean = { false }, onBiometric: () -> Unit =
 
 /** Fake-but-clearly-fictional document page used in previews/screenshots. */
 @Composable
-fun DemoPage(title: String, lines: List<String>, modifier: Modifier = Modifier, eyebrow: String = "Receipt · Receipts") {
+fun DemoPage(title: String, lines: List<String>, modifier: Modifier = Modifier, eyebrow: String = "Receipt") {
     Box(modifier.padding(end = 3.dp, bottom = 3.dp)) {
         Box(Modifier.matchParentSize().offset(x = 3.dp, y = 3.dp)
-            .background(Archive.SheetEdge, RoundedCornerShape(3.dp)))
+            .background(Archive.SheetEdge, RoundedCornerShape(6.dp)))
         Surface(
-            color = Color(0xFFFFFCF4), shape = RoundedCornerShape(3.dp),
+            color = Color(0xFFFFFAF0), shape = RoundedCornerShape(6.dp),
             border = BorderStroke(1.dp, Archive.Hairline), modifier = Modifier.fillMaxSize(),
         ) {
             Column(Modifier.padding(22.dp)) {
@@ -825,8 +822,7 @@ fun DemoPage(title: String, lines: List<String>, modifier: Modifier = Modifier, 
                 DiamondRule()
                 Spacer(Modifier.height(14.dp))
                 lines.forEach { line ->
-                    Text(line, color = Archive.InkSoft, fontFamily = Serif, fontSize = 14.sp,
-                        style = TextStyle(fontFeatureSettings = "tnum"),
+                    Text(line, color = Archive.InkSoft, style = DocumentText.copy(fontSize = 15.sp, lineHeight = 22.sp),
                         modifier = Modifier.padding(vertical = 3.5.dp))
                 }
                 Spacer(Modifier.height(12.dp))
@@ -839,8 +835,7 @@ fun DemoPage(title: String, lines: List<String>, modifier: Modifier = Modifier, 
                         x += barW; i++
                     }
                 }
-                Text("DEMO DOCUMENT — FICTIONAL", fontSize = 9.5.sp, letterSpacing = 1.6.sp,
-                    color = Archive.InkFaint, modifier = Modifier.padding(top = 8.dp))
+
             }
         }
     }
@@ -853,7 +848,7 @@ fun DetailPreviewScreen(doc: UiDoc, onBack: () -> Unit = {}) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Eyebrow("${doc.type.label} · ${doc.folder}") },
+                title = { Text("${doc.type.label} · ${doc.folder}", fontFamily = Sans, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
                 actions = { IconButton(onClick = {}) { Icon(Icons.Filled.Share, "Share PDF") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -862,7 +857,7 @@ fun DetailPreviewScreen(doc: UiDoc, onBack: () -> Unit = {}) {
     ) { pad ->
         LazyColumn(
             Modifier.padding(pad).fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
@@ -871,7 +866,7 @@ fun DetailPreviewScreen(doc: UiDoc, onBack: () -> Unit = {}) {
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${doc.pageCount} page${if (doc.pageCount == 1) "" else "s"}",
-                            fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = TextStyle(fontFeatureSettings = "tnum"))
                         doc.total?.let {
                             Text("  ·  ", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -889,7 +884,7 @@ fun DetailPreviewScreen(doc: UiDoc, onBack: () -> Unit = {}) {
                     Eyebrow("Page 1 of ${doc.pageCount}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     DemoPage("Corner Grocery — Receipt", listOf(
-                        "123 Demo Street", "Dec 20, 2026 · 6:42 PM", "", "Milk 1 gal        $4.50",
+                        "418 Maple Ave", "Dec 20, 2026 · 6:42 PM", "", "Milk 1 gal        $4.50",
                         "Sourdough loaf    $6.25", "Eggs 12 ct        $5.99", "", "Subtotal         $16.74",
                         "Tax               $1.34", "TOTAL            $18.08",
                     ), Modifier.fillMaxWidth().aspectRatio(0.80f))
@@ -897,13 +892,11 @@ fun DetailPreviewScreen(doc: UiDoc, onBack: () -> Unit = {}) {
             }
             item {
                 Column {
-                    Eyebrow("From the page", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(8.dp))
+
                     Row(Modifier.height(IntrinsicSize.Min)) {
                         Box(Modifier.width(2.5.dp).fillMaxHeight().background(Archive.BrassBright))
                         Spacer(Modifier.width(12.dp))
-                        Text("“${doc.snippet}”", fontFamily = Serif, fontStyle = FontStyle.Italic,
-                            fontSize = 15.5.sp, lineHeight = 22.sp,
+                        Text(doc.snippet, style = DocumentText.copy(fontSize = 15.sp, lineHeight = 22.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     doc.expiryLabel?.let {
@@ -940,7 +933,7 @@ fun FolioToolbar(actions: List<Triple<ImageVector, String, () -> Unit>> = previe
                 ) {
                     Icon(icon, null, tint = Archive.Brass, modifier = Modifier.size(21.dp))
                     Spacer(Modifier.height(4.dp))
-                    Text(label.uppercase(), fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
+                    Text(label.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold,
                         letterSpacing = 1.1.sp, maxLines = 1)
                 }
             }
@@ -968,22 +961,22 @@ fun RedactPreviewScreen(onBack: () -> Unit = {}) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Eyebrow("Redact · Pro") },
+                title = { Text("Redact · Pro", fontFamily = Sans, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { pad ->
         Column(
-            Modifier.padding(pad).fillMaxSize().padding(horizontal = 20.dp, vertical = 8.dp),
+            Modifier.padding(pad).fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text("Cover what's private.", fontFamily = Serif, fontSize = 30.sp, lineHeight = 34.sp)
             Box(Modifier.fillMaxWidth().aspectRatio(0.86f)) {
-                DemoPage("Driver license — Demo", listOf(
-                    "Sample Person", "DEMO-0000", "", "Date of birth   01 Jan 1990",
-                    "Address         123 Demo Street", "", "Class D · Expires Jan 4, 2027",
-                ), Modifier.fillMaxSize(), eyebrow = "ID · IDs")
+                DemoPage("Driver license", listOf(
+                    "Maya Chen", "License ····4821", "", "Date of birth   14 Mar 1991",
+                    "Address         418 Maple Ave", "", "Class D · Expires Jan 4, 2027",
+                ), Modifier.fillMaxSize(), eyebrow = "ID")
                 // Redaction boxes burned into the export, original untouched
                 Box(Modifier.fillMaxWidth(0.62f).height(26.dp).offset(x = 44.dp, y = 183.dp)
                     .background(Color.Black))
@@ -1011,17 +1004,14 @@ fun ScanProcessingScreen(message: String = "Reading text on-device…") {
     Column(
         Modifier.fillMaxSize().background(Archive.Night)
             .padding(horizontal = 26.dp).statusBarsPadding().navigationBarsPadding(),
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(24.dp))
-        Eyebrow("FolioVault", color = Archive.BrassBright)
-        Spacer(Modifier.height(8.dp))
-        Text("Scanning", fontFamily = Serif, fontSize = 30.sp, color = Archive.NightInk)
+        Text("Scanning", fontFamily = Serif, fontWeight = FontWeight.Medium, fontSize = 36.sp, lineHeight = 40.sp, color = Archive.NightInk)
         Spacer(Modifier.height(22.dp))
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             Box(Modifier.fillMaxWidth(0.78f).aspectRatio(0.72f)) {
                 DemoPage("Corner Grocery — Receipt", listOf(
-                    "123 Demo Street", "Dec 20, 2026 · 6:42 PM", "",
+                    "418 Maple Ave", "Dec 20, 2026 · 6:42 PM", "",
                     "Milk 1 gal        $4.50", "Sourdough loaf    $6.25",
                     "Eggs 12 ct        $5.99", "", "TOTAL            $18.08",
                 ), Modifier.fillMaxSize())
@@ -1056,10 +1046,7 @@ fun ScanProcessingScreen(message: String = "Reading text on-device…") {
         Spacer(Modifier.height(20.dp))
         CircularProgressIndicator(color = Archive.BrassBright, modifier = Modifier.size(30.dp))
         Spacer(Modifier.height(14.dp))
-        Text(message, fontFamily = Serif, fontSize = 19.sp, color = Archive.NightInk,
-            textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        TrustLine("Edges found. Text read here, not in a cloud.", Archive.NightSoft)
+        Text(message, fontFamily = Sans, fontSize = 15.sp, color = Archive.NightInk)
         Spacer(Modifier.height(26.dp))
     }
 }
@@ -1072,7 +1059,7 @@ fun BackupTrustPreviewScreen(onBack: () -> Unit = {}) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Eyebrow("Backup & export") },
+                title = { Text("Backup & export", fontFamily = Sans, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -1107,7 +1094,7 @@ fun BackupTrustPreviewScreen(onBack: () -> Unit = {}) {
                             Column(Modifier.weight(1f)) {
                                 Text(copy.first, fontFamily = Serif, fontSize = 19.sp,
                                     fontWeight = FontWeight.SemiBold)
-                                Text(copy.second, fontSize = 13.5.sp,
+                                Text(copy.second, fontSize = 14.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -1137,7 +1124,7 @@ fun SignSharePreviewScreen(onBack: () -> Unit = {}) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Eyebrow("Sign & share · Pro") },
+                title = { Text("Sign & share · Pro", fontFamily = Sans, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
                 actions = { IconButton(onClick = {}) { Icon(Icons.Filled.Share, "Share PDF") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -1146,7 +1133,7 @@ fun SignSharePreviewScreen(onBack: () -> Unit = {}) {
     ) { pad ->
         Column(
             Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = 24.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text("Sign it. Send the PDF.", fontFamily = Serif, fontSize = 30.sp, lineHeight = 34.sp)
@@ -1201,7 +1188,7 @@ fun SignSharePreviewScreen(onBack: () -> Unit = {}) {
 @Composable
 fun WearExpiryPreviewScreen() {
     Column(
-        Modifier.fillMaxSize().background(Archive.Night).padding(horizontal = 20.dp, vertical = 10.dp),
+        Modifier.fillMaxSize().background(Archive.Night).padding(horizontal = 24.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -1214,14 +1201,14 @@ fun WearExpiryPreviewScreen() {
         Spacer(Modifier.height(7.dp))
         Box(Modifier.width(48.dp).height(1.dp).background(Archive.NightHairline))
         Spacer(Modifier.height(7.dp))
-        Text("Washer warranty", fontFamily = Serif, color = Archive.NightSoft, fontSize = 13.5.sp, maxLines = 1)
+        Text("Washer warranty", fontFamily = Serif, color = Archive.NightSoft, fontSize = 14.sp, maxLines = 1)
         Text("EXPIRES IN 26 DAYS", color = Archive.BrassBright, fontSize = 11.sp,
-            fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp,
             style = TextStyle(fontFeatureSettings = "tnum"))
         Spacer(Modifier.height(9.dp))
         Surface(color = Archive.BrassBright, shape = RoundedCornerShape(50)) {
             Text("＋ SCAN LATER", Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                color = Archive.Ink, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, maxLines = 1)
+                color = Archive.Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, maxLines = 1)
         }
     }
 }
@@ -1230,21 +1217,21 @@ fun WearExpiryPreviewScreen() {
 @Composable
 fun WearTilePreviewScreen() {
     Column(
-        Modifier.fillMaxSize().background(Archive.Night).padding(horizontal = 20.dp, vertical = 10.dp),
+        Modifier.fillMaxSize().background(Archive.Night).padding(horizontal = 24.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.Center,
     ) {
         Text("FOLIOVAULT · EXPIRY", color = Archive.BrassBright, fontSize = 11.sp, maxLines = 1,
-            fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+            fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
         Spacer(Modifier.height(12.dp))
         listOf(
             "Apartment lease" to "EXPIRES IN 5 DAYS",
             "Driver license" to "EXPIRES IN 12 DAYS",
             "Washer warranty" to "EXPIRES IN 26 DAYS",
         ).forEach { (title, label) ->
-            Text(title, fontFamily = Serif, color = Archive.NightInk, fontSize = 13.5.sp,
+            Text(title, fontFamily = Serif, color = Archive.NightInk, fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(label, color = Archive.BrassBright, fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp,
+            Text(label, color = Archive.BrassBright, fontSize = 11.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp,
                 style = TextStyle(fontFeatureSettings = "tnum"))
             Spacer(Modifier.height(9.dp))
         }

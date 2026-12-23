@@ -29,35 +29,35 @@ class ExpiryWidget : GlanceAppWidget() {
         val due = Expiry.due(docs, { it.expiryDate?.let(LocalDate::ofEpochDay) }, windowDays = 60).take(3)
         provideContent {
             Column(
-                GlanceModifier.fillMaxSize().background(ColorProvider(Color(0xFF1D1A14))).padding(16.dp)
+                GlanceModifier.fillMaxSize().background(ColorProvider(Color(0xFF262019))).padding(16.dp)
                     .clickable(actionStartActivity<MainActivity>()),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(GlanceModifier.size(7.dp).background(ColorProvider(Color(0xFFC49A44)))) {}
+                    Box(GlanceModifier.size(7.dp).background(ColorProvider(Color(0xFFD9A94A)))) {}
                     Spacer(GlanceModifier.width(8.dp))
                     Text(
-                        "FOLIOVAULT · EXPIRY LEDGER",
+                        "EXPIRING",
                         style = TextStyle(
                             fontWeight = FontWeight.Bold, fontSize = 11.sp,
-                            color = ColorProvider(Color(0xFFC49A44)),
+                            color = ColorProvider(Color(0xFFD9A94A)),
                         ),
                         maxLines = 1,
                     )
                 }
                 Spacer(GlanceModifier.height(8.dp))
-                Box(GlanceModifier.fillMaxWidth().height(1.dp).background(ColorProvider(Color(0xFF3D3727)))) {}
+                Box(GlanceModifier.fillMaxWidth().height(1.dp).background(ColorProvider(Color(0xFF403627)))) {}
                 Spacer(GlanceModifier.height(10.dp))
                 if (due.isEmpty()) {
                     Text(
                         "All is in order.",
                         style = TextStyle(
                             fontFamily = FontFamily.Serif, fontSize = 17.sp,
-                            color = ColorProvider(Color(0xFFEFE7D3)),
+                            color = ColorProvider(Color(0xFFF3EAD6)),
                         ),
                     )
                     Text(
                         "Nothing expires in the next 60 days.",
-                        style = TextStyle(fontSize = 12.sp, color = ColorProvider(Color(0xFFC4B998))),
+                        style = TextStyle(fontSize = 12.sp, color = ColorProvider(Color(0xFFCBBFA5))),
                     )
                 } else due.forEach { d ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -66,15 +66,15 @@ class ExpiryWidget : GlanceAppWidget() {
                                 d.title,
                                 style = TextStyle(
                                     fontFamily = FontFamily.Serif, fontSize = 15.sp,
-                                    color = ColorProvider(Color(0xFFEFE7D3)),
+                                    color = ColorProvider(Color(0xFFF3EAD6)),
                                 ),
                                 maxLines = 1,
                             )
                             Text(
                                 (Expiry.label(d.expiryDate?.let(LocalDate::ofEpochDay)) ?: "").uppercase(),
                                 style = TextStyle(
-                                    fontWeight = FontWeight.Bold, fontSize = 10.sp,
-                                    color = ColorProvider(Color(0xFFC49A44)),
+                                    fontWeight = FontWeight.Bold, fontSize = 11.sp,
+                                    color = ColorProvider(Color(0xFFD9A94A)),
                                 ),
                                 maxLines = 1,
                             )

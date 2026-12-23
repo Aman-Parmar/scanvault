@@ -28,13 +28,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.singhsec.scanvault.R
 import com.singhsec.scanvault.core.DocType
 import com.singhsec.scanvault.core.ExpiryState
 import kotlin.math.cos
@@ -46,25 +49,25 @@ import kotlin.math.sin
  * type-coded spine tabs, stamped expiry dates. No bubbly cards, no chips.
  */
 object Archive {
-    val Ivory = Color(0xFFF3EDDF)
-    val Sheet = Color(0xFFFFFBF1)
-    val SheetEdge = Color(0xFFE4D9C2)
-    val Ink = Color(0xFF1D1A14)
-    val InkSoft = Color(0xFF4A4436)
-    val InkFaint = Color(0xFF7A7260)
-    val Brass = Color(0xFF9A7226)
-    val BrassBright = Color(0xFFC49A44)
-    val BrassPale = Color(0xFFE9DCC0)
+    val Ivory = Color(0xFFF7F0DF)
+    val Sheet = Color(0xFFFFFAF0)
+    val SheetEdge = Color(0xFFE7DCC4)
+    val Ink = Color(0xFF262019)
+    val InkSoft = Color(0xFF6B5D49)
+    val InkFaint = Color(0xFF6B5D49)
+    val Brass = Color(0xFF8A6219)
+    val BrassBright = Color(0xFFD9A94A)
+    val BrassPale = Color(0xFFEBDFC6)
     val Oxblood = Color(0xFF8C3B2E)
-    val Hairline = Color(0xFFD8CCB2)
+    val Hairline = Color(0xFFDDD0B4)
 
-    val Night = Color(0xFF14120E)
-    val NightSheet = Color(0xFF211D15)
-    val NightEdge = Color(0xFF3A3424)
-    val NightInk = Color(0xFFEFE7D3)
-    val NightSoft = Color(0xFFC4B998)
-    val NightFaint = Color(0xFF968C70)
-    val NightHairline = Color(0xFF3D3727)
+    val Night = Color(0xFF171310)
+    val NightSheet = Color(0xFF211A14)
+    val NightEdge = Color(0xFF3B3125)
+    val NightInk = Color(0xFFF3EAD6)
+    val NightSoft = Color(0xFFCBBFA5)
+    val NightFaint = Color(0xFFB3A488)
+    val NightHairline = Color(0xFF403627)
 
     val Highlighter = Color(0xFFF2D98C)
 
@@ -93,35 +96,55 @@ object Archive {
     }
 }
 
-val Serif = FontFamily.Serif
-val Sans = FontFamily.SansSerif
+/** Spectral for display/documents, Inter for UI. Bundled subsets, OFL 1.1. */
+val Serif = FontFamily(
+    Font(R.font.spectral_regular, FontWeight.Normal),
+    Font(R.font.spectral_medium, FontWeight.Medium),
+    Font(R.font.spectral_semibold, FontWeight.SemiBold),
+    Font(R.font.spectral_italic, FontWeight.Normal, FontStyle.Italic),
+)
 
-fun archiveTypography(): Typography {
-    val base = Typography()
-    return Typography(
-        displayLarge = base.displayLarge.copy(fontFamily = Serif, fontWeight = FontWeight.Normal),
-        displayMedium = base.displayMedium.copy(fontFamily = Serif, fontWeight = FontWeight.Normal),
-        displaySmall = base.displaySmall.copy(fontFamily = Serif, fontWeight = FontWeight.Normal),
-        headlineLarge = base.headlineLarge.copy(fontFamily = Serif, fontWeight = FontWeight.Normal),
-        headlineMedium = base.headlineMedium.copy(fontFamily = Serif, fontWeight = FontWeight.Normal),
-        headlineSmall = base.headlineSmall.copy(fontFamily = Serif, fontWeight = FontWeight.Normal),
-        titleLarge = base.titleLarge.copy(fontFamily = Serif, fontWeight = FontWeight.SemiBold),
-        titleMedium = base.titleMedium.copy(fontFamily = Serif, fontWeight = FontWeight.SemiBold),
-        titleSmall = base.titleSmall.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold, letterSpacing = 0.4.sp),
-        bodyLarge = base.bodyLarge.copy(fontFamily = Sans),
-        bodyMedium = base.bodyMedium.copy(fontFamily = Sans),
-        bodySmall = base.bodySmall.copy(fontFamily = Sans),
-        labelLarge = base.labelLarge.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp),
-        labelMedium = base.labelMedium.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp),
-        labelSmall = base.labelSmall.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp),
-    )
-}
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun inter(weight: FontWeight) = Font(
+    R.font.inter_var, weight,
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+)
+
+val Sans = FontFamily(
+    inter(FontWeight.Normal), inter(FontWeight.Medium),
+    inter(FontWeight.SemiBold), inter(FontWeight.Bold),
+)
+
+/** Inter tabular numerals; Spectral digits are tabular by design. */
+val Numeric = TextStyle(fontFamily = Sans, fontFeatureSettings = "tnum")
+val DocumentText = TextStyle(
+    fontFamily = Serif, fontSize = 16.sp, lineHeight = 25.sp,
+    fontFeatureSettings = "onum",
+)
+
+fun archiveTypography(): Typography = Typography(
+    displayLarge = TextStyle(Serif, FontWeight.Medium, 36.sp, 40.sp, letterSpacing = (-0.36).sp),
+    displayMedium = TextStyle(Serif, FontWeight.Medium, 32.sp, 36.sp, letterSpacing = (-0.32).sp),
+    displaySmall = TextStyle(Serif, FontWeight.Medium, 28.sp, 32.sp, letterSpacing = (-0.28).sp),
+    headlineLarge = TextStyle(Serif, FontWeight.SemiBold, 22.sp, 26.sp, letterSpacing = (-0.22).sp),
+    headlineMedium = TextStyle(Serif, FontWeight.SemiBold, 20.sp, 24.sp),
+    headlineSmall = TextStyle(Serif, FontWeight.SemiBold, 18.sp, 22.sp),
+    titleLarge = TextStyle(Serif, FontWeight.SemiBold, 20.sp, 24.sp),
+    titleMedium = TextStyle(Sans, FontWeight.SemiBold, 15.sp, 20.sp),
+    titleSmall = TextStyle(Sans, FontWeight.SemiBold, 15.sp, 20.sp),
+    bodyLarge = TextStyle(Sans, FontWeight.Normal, 16.sp, 24.sp),
+    bodyMedium = TextStyle(Sans, FontWeight.Normal, 15.sp, 23.sp),
+    bodySmall = TextStyle(Sans, FontWeight.Normal, 13.sp, 19.sp),
+    labelLarge = TextStyle(Sans, FontWeight.SemiBold, 14.sp, 18.sp),
+    labelMedium = TextStyle(Sans, FontWeight.SemiBold, 11.sp, 15.sp, letterSpacing = 1.1.sp),
+    labelSmall = TextStyle(Sans, FontWeight.SemiBold, 11.sp, 15.sp, letterSpacing = 1.1.sp),
+)
 
 @Composable
 fun Eyebrow(text: String, color: Color = Archive.Brass, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(), modifier = modifier, color = color,
-        fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
+        fontFamily = Sans, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.1.sp,
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
 }
@@ -159,13 +182,13 @@ fun ExpiryStamp(label: String, state: ExpiryState, modifier: Modifier = Modifier
     Box(
         modifier
             .graphicsLayer { rotationZ = -2f; scaleX = scale; scaleY = scale; this.alpha = alpha }
-            .border(1.5.dp, color.copy(alpha = 0.85f), RoundedCornerShape(3.dp))
+            .border(1.5.dp, color.copy(alpha = 0.85f), RoundedCornerShape(6.dp))
             .padding(horizontal = 7.dp, vertical = 3.dp)
             .semantics { contentDescription = label },
     ) {
         Text(
-            label.uppercase(), color = color, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp, maxLines = 1,
+            label.uppercase(), color = color, fontFamily = Sans, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.1.sp, maxLines = 1,
             style = TextStyle(fontFeatureSettings = "tnum"),
         )
     }
@@ -270,13 +293,13 @@ fun VaultDial(modifier: Modifier = Modifier, accent: Color = Archive.BrassBright
                 center = Offset(c.x + (r * 0.91f * cos(a)).toFloat(), c.y + (r * 0.91f * sin(a)).toFloat()))
         }
         drawCircle(accent, radius = r * 0.16f, center = c)
-        drawCircle(Color(0xFF14120E), radius = r * 0.07f, center = c)
+        drawCircle(Archive.Night, radius = r * 0.07f, center = c)
     }
 }
 
-/** Serif italic trust line used across onboarding / paywall / lock. */
+/** Quiet trust line. Plain Inter, no italic slogan voice. */
 @Composable
 fun TrustLine(text: String, color: Color, modifier: Modifier = Modifier) {
-    Text(text, modifier = modifier, color = color, fontFamily = Serif,
-        fontStyle = FontStyle.Italic, fontSize = 15.sp, lineHeight = 21.sp)
+    Text(text, modifier = modifier, color = color, fontFamily = Sans,
+        fontSize = 14.sp, lineHeight = 20.sp)
 }

@@ -33,8 +33,8 @@ fun SignaturePad(onSave: (List<List<Offset>>) -> Unit, onCancel: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         Canvas(
-            Modifier.fillMaxWidth().height(220.dp).background(Color(0xFFFFFCF4), RoundedCornerShape(3.dp))
-                .border(1.dp, Archive.Hairline, RoundedCornerShape(3.dp))
+            Modifier.fillMaxWidth().height(220.dp).background(Color(0xFFFFFAF0), RoundedCornerShape(6.dp))
+                .border(1.dp, Archive.Hairline, RoundedCornerShape(6.dp))
                 .onSizeChanged { size = it }
                 .pointerInput(Unit) {
                     detectDragGestures(
@@ -95,7 +95,7 @@ fun RedactEditor(bitmap: Bitmap?, initial: List<RedactRect>, onSave: (List<Redac
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         Box(
-            Modifier.fillMaxWidth().aspectRatio(bitmap?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 0.78f).background(Color(0xFFFFFCF4), RoundedCornerShape(3.dp))
+            Modifier.fillMaxWidth().aspectRatio(bitmap?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 0.78f).background(Color(0xFFFFFAF0), RoundedCornerShape(6.dp))
                 .onSizeChanged { boxSize = it }
                 .pointerInput(Unit) {
                     detectDragGestures(

@@ -118,7 +118,7 @@ fun DetailScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Eyebrow("${DocType.from(doc.type).label} · ${doc.folder}", color = Archive.spine(DocType.from(doc.type), MaterialTheme.colorScheme.background == Archive.Night)) },
+                title = { Text(DocType.from(doc.type).label, fontFamily = Sans, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
                 actions = {
                     IconButton(onClick = { scope.launch { repo.updateDocument(doc.copy(favorite = !doc.favorite)) } }) {
@@ -132,21 +132,21 @@ fun DetailScreen(
             )
         },
     ) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 Column {
                     Text(doc.title, fontFamily = Serif, fontSize = 30.sp, lineHeight = 34.sp)
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${pages.size} page${if (pages.size == 1) "" else "s"}",
-                            fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         doc.total?.let {
                             Text("  ·  ", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(it, fontFamily = Serif, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         }
                         doc.docDate?.let {
                             Text("  ·  " + LocalDate.ofEpochDay(it).format(DateTimeFormatter.ofPattern("MMM d, yyyy")),
-                                fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     doc.expiryDate?.let {
@@ -171,7 +171,7 @@ fun DetailScreen(
             }
             item {
                 Column {
-                    Eyebrow("In the ledger", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Details", fontFamily = Sans, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(6.dp))
                     LedgerRow("Type", DocType.from(doc.type).label)
                     LedgerRow("Folder", doc.folder)
@@ -185,8 +185,7 @@ fun DetailScreen(
                         Row(Modifier.height(IntrinsicSize.Min)) {
                             Box(Modifier.width(2.5.dp).fillMaxHeight().background(Archive.BrassBright))
                             Spacer(Modifier.width(12.dp))
-                            Text(doc.notes, fontFamily = Serif, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                                fontSize = 15.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(doc.notes, style = DocumentText.copy(fontSize = 15.sp, lineHeight = 23.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -210,8 +209,8 @@ fun DetailScreen(
                     Box(Modifier.fillMaxWidth().padding(end = 3.dp, bottom = 3.dp)) {
                         Box(Modifier.matchParentSize().offset(x = 3.dp, y = 3.dp)
                             .background(if (MaterialTheme.colorScheme.background == Archive.Night) Archive.NightEdge else Archive.SheetEdge,
-                                RoundedCornerShape(3.dp)))
-                        Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(3.dp),
+                                RoundedCornerShape(6.dp)))
+                        Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(6.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
@@ -231,7 +230,7 @@ fun DetailScreen(
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Eyebrow("Arrange", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                            Text("Arrange", fontFamily = Sans, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             IconButton(onClick = {
                                 if (index > 0) scope.launch { repo.reorderPages(doc.id, PageOps.move(pages, index, index - 1)) }
                             }, enabled = index > 0) { Icon(Icons.Filled.ArrowUpward, "Move page up") }
@@ -274,9 +273,8 @@ fun DetailScreen(
                             Row(Modifier.height(IntrinsicSize.Min)) {
                                 Box(Modifier.width(2.5.dp).fillMaxHeight().background(Archive.BrassBright))
                                 Spacer(Modifier.width(12.dp))
-                                Text("“" + page.ocrText.replace("\n", " ").take(140) + "…”",
-                                    fontFamily = Serif, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                                    fontSize = 13.5.sp, lineHeight = 19.sp,
+                                Text(page.ocrText.replace("\n", " ").take(140),
+                                    style = DocumentText.copy(fontSize = 15.sp, lineHeight = 22.sp),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                             }
                         }
@@ -512,7 +510,7 @@ fun EditDocDialog(doc: DocumentEntity, onDismiss: () -> Unit, onSave: (DocumentE
 private fun LedgerRow(label: String, value: String) {
     Column {
         Row(Modifier.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp,
+            Text(label.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             Text(value, fontFamily = Serif, fontSize = 16.sp)
         }

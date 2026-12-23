@@ -73,13 +73,13 @@ fun SettingsScreen(
     }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background,
-        topBar = { TopAppBar(title = { Eyebrow("Settings") },
+        topBar = { TopAppBar(title = { Text("Settings", fontFamily = Sans, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)) }) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item {
                 Column {
-                    Text("The archive,\nkept your way.", fontFamily = Serif, fontSize = 32.sp, lineHeight = 36.sp)
+                    Text("Settings", fontFamily = Serif, fontWeight = FontWeight.Medium, fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-0.36).sp)
                     Spacer(Modifier.height(8.dp))
                     Spacer(Modifier.height(14.dp))
                     DiamondRule()
@@ -207,6 +207,10 @@ fun SettingsScreen(
                     })
             }
             item {
+                ListItem(headlineContent = { Text("Fonts") }, supportingContent = { Text("Spectral and Inter, SIL Open Font License 1.1") },
+                    leadingContent = { Icon(Icons.Filled.TextFields, null) })
+            }
+            item {
                 Text("FolioVault 1.0.0 · No account. No cloud. No ads. No internet permission.\nOCR reads Latin script on-device. Scanning uses Google Play services' document scanner where available; your documents are returned to this app and stored only here.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
             }
@@ -299,8 +303,8 @@ fun SettingsScreen(
 
 @Composable
 private fun SectionTitle(text: String) {
-    Column(Modifier.padding(top = 20.dp, bottom = 6.dp)) {
-        Eyebrow(text)
+    Column(Modifier.padding(top = 24.dp, bottom = 6.dp)) {
+        Text(text, fontFamily = Sans, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(7.dp))
         Hairline()
     }

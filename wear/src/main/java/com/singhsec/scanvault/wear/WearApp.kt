@@ -12,7 +12,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.border
 import androidx.compose.ui.text.style.TextAlign
@@ -24,6 +26,19 @@ import androidx.wear.compose.material3.*
 import com.google.android.gms.wearable.*
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.launch
+
+val WearSerif = FontFamily(
+    Font(R.font.spectral_regular, FontWeight.Normal),
+    Font(R.font.spectral_semibold, FontWeight.SemiBold),
+)
+
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+val WearSans = FontFamily(
+    Font(R.font.inter_var, FontWeight.Normal,
+        variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+    Font(R.font.inter_var, FontWeight.SemiBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(600))),
+)
 
 object WearStore {
     private const val PREFS = "foliovault_wear"
@@ -77,41 +92,41 @@ class WearMainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
                 var items by remember { mutableStateOf(WearStore.load(this)) }
                 LaunchedEffect(Unit) { items = WearStore.load(this@WearMainActivity) }
-                Box(Modifier.fillMaxSize().background(Color(0xFF14120E))) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF171310))) {
                     TimeText(Modifier.align(Alignment.TopCenter))
                     ScalingLazyColumn(
-                        Modifier.fillMaxSize().background(Color(0xFF14120E)),
+                        Modifier.fillMaxSize().background(Color(0xFF171310)),
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 36.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         item {
-                            Text("FOLIOVAULT", fontWeight = FontWeight.Bold, fontSize = 12.sp,
-                                letterSpacing = 2.sp, color = Color(0xFFC49A44))
+                            Text("FOLIOVAULT", fontFamily = WearSans, fontWeight = FontWeight.SemiBold, fontSize = 11.sp,
+                                letterSpacing = 1.1.sp, color = Color(0xFFD9A94A))
                         }
                         item {
-                            Text("Expiry ledger", fontFamily = FontFamily.Serif, fontSize = 21.sp,
-                                color = Color(0xFFEFE7D3))
+                            Text("Expiry ledger", fontFamily = WearSerif, fontSize = 21.sp,
+                                color = Color(0xFFF3EAD6))
                         }
                         item {
                             Text(
                                 if (items.isEmpty()) "No expiries synced yet.\nOpen FolioVault Pro on your phone."
                                 else "Expiring documents",
-                                textAlign = TextAlign.Center, fontSize = 13.sp, color = Color(0xFFC4B998),
+                                fontFamily = WearSans, textAlign = TextAlign.Center, fontSize = 13.sp, color = Color(0xFFCBBFA5),
                             )
                         }
                         items(items) { (title, label) ->
                             Card(
                                 onClick = {},
                                 modifier = Modifier.fillMaxWidth()
-                                    .border(1.dp, Color(0xFF3D3727), RoundedCornerShape(6.dp)),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF211D15)),
+                                    .border(1.dp, Color(0xFF403627), RoundedCornerShape(6.dp)),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF211A14)),
                                 shape = RoundedCornerShape(6.dp),
                             ) {
                                 Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                                    Text(title, fontFamily = FontFamily.Serif, fontSize = 16.sp,
-                                        color = Color(0xFFEFE7D3), maxLines = 1)
-                                    Text(label.uppercase(), fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.2.sp, color = Color(0xFFC49A44))
+                                    Text(title, fontFamily = WearSerif, fontSize = 16.sp,
+                                        color = Color(0xFFF3EAD6), maxLines = 1)
+                                    Text(label.uppercase(), fontFamily = WearSans, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 1.1.sp, color = Color(0xFFD9A94A))
                                 }
                             }
                         }
@@ -136,8 +151,8 @@ class WearMainActivity : ComponentActivity() {
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(50),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFC49A44), contentColor = Color(0xFF1D1A14)),
-                            ) { Text("＋ SCAN LATER", fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, fontSize = 12.sp) }
+                                    containerColor = Color(0xFFD9A94A), contentColor = Color(0xFF262019)),
+                            ) { Text("SCAN LATER", fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, fontSize = 12.sp) }
                         }
                     }
                 }

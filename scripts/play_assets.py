@@ -14,12 +14,12 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLAY = ROOT / "docs" / "play"
-INK_BROWN = (42, 33, 20)       # #2A2114 — lifted from near-black
-BRASS = (196, 154, 68)         # #C49A44
-IVORY = (243, 237, 223)        # #F3EDDF
-SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
-SERIF_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
-SANS_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+INK_BROWN = (23, 19, 16)       # #171310 spec dark canvas
+BRASS = (217, 169, 74)         # #D9A94A spec dark brass
+IVORY = (243, 234, 214)        # #F3EAD6 spec dark ink
+SERIF = str(ROOT / "app/src/main/res/font/spectral_regular.ttf")
+SERIF_BOLD = str(ROOT / "app/src/main/res/font/spectral_semibold.ttf")
+SANS_BOLD = str(ROOT / "app/src/main/res/font/inter_var.ttf")
 
 PHONE = ["01-scan", "02-archive", "03-search", "04-redact",
          "05-expiry", "06-lock", "07-backup", "08-sign-share"]
@@ -54,14 +54,14 @@ def headline_variant(name: str, headline: str) -> None:
     canvas = Image.new("RGB", (1080, 1920), INK_BROWN)
     band = 260  # 13.5% of frame height
     fitted = shot.resize((round(1080 * (1920 - band) / 1920), 1920 - band), Image.LANCZOS)
-    canvas.paste(fitted, ((1080 - fitted.width) // 2, band))
+    canvas.paste(fitted, (64, band))
     d = ImageDraw.Draw(canvas)
     font = ImageFont.truetype(SERIF_BOLD, 64)
     lines = textwrap.wrap(headline, width=24)
     y = (band - len(lines) * 78) // 2
     for line in lines:
         tw = d.textlength(line, font=font)
-        d.text(((1080 - tw) / 2, y), line, font=font, fill=IVORY)
+        d.text((64, y), line, font=font, fill=IVORY)
         y += 78
     d.rectangle([0, band - 4, 1080, band], fill=BRASS)
     dst = PLAY / "screenshots" / "headline-variant" / f"{name}.png"
@@ -100,11 +100,9 @@ def feature_graphic() -> None:
     x, y = 1024 - 346 - 56, 50
     d.rectangle([x - 3, y - 3, x + 346 + 3, y + 400 + 3], outline=BRASS, width=3)
     im.paste(crop, (x, y))
-    eyebrow = ImageFont.truetype(SANS_BOLD, 25)
-    d.text((64, 108), "F O L I O V A U L T", font=eyebrow, fill=BRASS)
     title = ImageFont.truetype(SERIF_BOLD, 84)
     for i, line in enumerate(["Scan.", "Search.", "Locked."]):
-        d.text((64, 152 + i * 96), line, font=title, fill=IVORY)
+        d.text((64, 104 + i * 96), line, font=title, fill=IVORY)
     dst = PLAY / "feature-graphic-1024x500.png"
     im.save(dst, optimize=True)
     print(dst.relative_to(ROOT), im.size, im.mode)
