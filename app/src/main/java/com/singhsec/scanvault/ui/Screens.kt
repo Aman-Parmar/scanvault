@@ -1237,7 +1237,7 @@ fun WearTilePreviewScreen() {
             fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
         Spacer(Modifier.height(12.dp))
         listOf(
-            "Apartment lease 2026" to "EXPIRES IN 5 DAYS",
+            "Apartment lease" to "EXPIRES IN 5 DAYS",
             "Driver license" to "EXPIRES IN 12 DAYS",
             "Washer warranty" to "EXPIRES IN 26 DAYS",
         ).forEach { (title, label) ->
