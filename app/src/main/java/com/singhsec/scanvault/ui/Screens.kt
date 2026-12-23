@@ -120,7 +120,7 @@ fun DocCard(
                 Box(Modifier.width(7.dp).fillMaxHeight().background(Archive.spine(doc.type)))
                 Column(Modifier.weight(1f).padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Eyebrow("${doc.type.label} · ${doc.folder}", color = Archive.spine(doc.type),
+                        Eyebrow("${doc.type.label} · ${doc.folder}", color = Archive.spine(doc.type, dark),
                             modifier = Modifier.weight(1f))
                         IconButton(onClick = onFavorite, modifier = Modifier.size(40.dp)) {
                             Icon(
@@ -515,7 +515,7 @@ fun ExpiryScreen(docs: List<UiDoc>, onBack: () -> Unit = {}, onDoc: (UiDoc) -> U
                         Box(Modifier.width(5.dp).height(52.dp).background(Archive.spine(doc.type)))
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Eyebrow("${doc.type.label} · ${doc.folder}", color = Archive.spine(doc.type))
+                            Eyebrow("${doc.type.label} · ${doc.folder}", color = Archive.spine(doc.type, MaterialTheme.colorScheme.background == Archive.Night))
                             Spacer(Modifier.height(2.dp))
                             Text(doc.title, fontFamily = Serif, fontSize = 19.sp, lineHeight = 23.sp,
                                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -525,7 +525,6 @@ fun ExpiryScreen(docs: List<UiDoc>, onBack: () -> Unit = {}, onDoc: (UiDoc) -> U
                                 style = TextStyle(fontFeatureSettings = "tnum"),
                             )
                         }
-                        doc.expiryLabel?.let { ExpiryStamp(it, doc.expiryState) }
                     }
                     Hairline()
                 }
@@ -745,7 +744,7 @@ fun DemoPage(title: String, lines: List<String>, modifier: Modifier = Modifier) 
             .background(Archive.SheetEdge, RoundedCornerShape(3.dp)))
         Surface(
             color = Color(0xFFFFFCF4), shape = RoundedCornerShape(3.dp),
-            border = BorderStroke(1.dp, Archive.Hairline), modifier = Modifier.fillMaxWidth(),
+            border = BorderStroke(1.dp, Archive.Hairline), modifier = Modifier.fillMaxSize(),
         ) {
             Column(Modifier.padding(22.dp)) {
                 Eyebrow("Receipt · Receipts")

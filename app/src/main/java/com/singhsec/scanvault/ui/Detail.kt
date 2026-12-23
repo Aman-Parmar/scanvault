@@ -111,7 +111,7 @@ fun DetailScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Eyebrow("${DocType.from(doc.type).label} · ${doc.folder}", color = Archive.spine(DocType.from(doc.type))) },
+                title = { Eyebrow("${DocType.from(doc.type).label} · ${doc.folder}", color = Archive.spine(DocType.from(doc.type), MaterialTheme.colorScheme.background == Archive.Night)) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
                 actions = {
                     IconButton(onClick = { scope.launch { repo.updateDocument(doc.copy(favorite = !doc.favorite)) } }) {

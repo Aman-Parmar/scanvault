@@ -68,9 +68,17 @@ object Archive {
 
     val Highlighter = Color(0xFFF2D98C)
 
-    fun spine(type: DocType): Color = when (type) {
+    fun spine(type: DocType, dark: Boolean = false): Color = if (dark) when (type) {
+        DocType.ID -> Color(0xFF93A7D4)
+        DocType.RECEIPT -> Color(0xFFD9A94E)
+        DocType.WARRANTY -> Color(0xFF84BBA6)
+        DocType.CONTRACT -> Color(0xFFD1948A)
+        DocType.MEDICAL -> Color(0xFFC79AB8)
+        DocType.TAX -> Color(0xFFAEB87E)
+        DocType.OTHER -> Color(0xFFB4AEA0)
+    } else when (type) {
         DocType.ID -> Color(0xFF3E4A6B)
-        DocType.RECEIPT -> Color(0xFFB07D2B)
+        DocType.RECEIPT -> Color(0xFF9A6A1F)
         DocType.WARRANTY -> Color(0xFF3F6659)
         DocType.CONTRACT -> Color(0xFF7A3B3B)
         DocType.MEDICAL -> Color(0xFF6B4460)
@@ -201,7 +209,7 @@ fun FolioIllustration(modifier: Modifier = Modifier, dark: Boolean = false) {
                 size = Size(w * 0.52f, h * 0.72f), cornerRadius = CornerRadius(6f, 6f),
             )
             drawRoundRect(
-                color = Archive.Hairline, topLeft = Offset(-w * 0.26f + dx * w, -h * 0.40f + dy * h),
+                color = Archive.InkFaint.copy(alpha = 0.55f), topLeft = Offset(-w * 0.26f + dx * w, -h * 0.40f + dy * h),
                 size = Size(w * 0.52f, h * 0.72f), cornerRadius = CornerRadius(6f, 6f), style = Stroke(2f),
             )
             drawContext.canvas.restore()
@@ -221,7 +229,7 @@ fun FolioIllustration(modifier: Modifier = Modifier, dark: Boolean = false) {
         // Ruled lines on the front sheet
         for (i in 0..2) {
             val y = h * (0.16f + i * 0.07f)
-            drawLine(Archive.BrassPale, Offset(w * 0.36f, y), Offset(w * (0.64f - i * 0.06f), y), strokeWidth = 3f)
+            drawLine(Archive.Brass.copy(alpha = 0.55f), Offset(w * 0.36f, y), Offset(w * (0.64f - i * 0.06f), y), strokeWidth = 3f)
         }
     }
 }
@@ -254,6 +262,12 @@ fun VaultDial(modifier: Modifier = Modifier, accent: Color = Archive.BrassBright
             )
             drawCircle(accent, radius = r * 0.07f,
                 center = Offset(c.x + (r * 0.62f * cos(a)).toFloat(), c.y + (r * 0.62f * sin(a)).toFloat()))
+        }
+        // Vault bolts around the outer ring
+        for (i in 0 until 8) {
+            val a = Math.toRadians(22.5 + i * 45.0)
+            drawCircle(accent.copy(alpha = 0.85f), radius = r * 0.028f,
+                center = Offset(c.x + (r * 0.91f * cos(a)).toFloat(), c.y + (r * 0.91f * sin(a)).toFloat()))
         }
         drawCircle(accent, radius = r * 0.16f, center = c)
         drawCircle(Color(0xFF14120E), radius = r * 0.07f, center = c)
