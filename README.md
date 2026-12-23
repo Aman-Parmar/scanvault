@@ -7,6 +7,16 @@ Play).
 On-device document scanner + OCR vault for Android and Wear OS. No account, no
 cloud, no ads, **no INTERNET permission** (CI verifies the merged manifest).
 
+## Design — "the private archive"
+Warm paper ivory, ink charcoal and brass; serif display type with tabular
+numerals, hairline rules and diamond dividers. Documents are paper sheets with
+layered page edges and type-coded spine tabs; expiry dates are inked stamps;
+the expiry dashboard is a ledger with large day counts; scanning sits in an
+ink dock with a brass medallion; the lock screen is a vault door with a brass
+dial and biometric-first unlock. Tokens and signature components live in
+`ui/Archive.kt`. Dark mode is deep graphite-ink with brass. The widget, Wear
+app/Tile and launcher icon use the same ink-and-brass language.
+
 ## Features
 - Scan via ML Kit Document Scanner (Play services UI — no CAMERA permission),
   system-camera fallback, import images/PDFs via picker
