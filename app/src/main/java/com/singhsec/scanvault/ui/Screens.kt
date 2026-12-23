@@ -738,7 +738,7 @@ fun LockScreen(onPin: (String) -> Boolean = { false }, onBiometric: () -> Unit =
 
 /** Fake-but-clearly-fictional document page used in previews/screenshots. */
 @Composable
-fun DemoPage(title: String, lines: List<String>, modifier: Modifier = Modifier) {
+fun DemoPage(title: String, lines: List<String>, modifier: Modifier = Modifier, eyebrow: String = "Receipt · Receipts") {
     Box(modifier.padding(end = 3.dp, bottom = 3.dp)) {
         Box(Modifier.matchParentSize().offset(x = 3.dp, y = 3.dp)
             .background(Archive.SheetEdge, RoundedCornerShape(3.dp)))
@@ -747,7 +747,7 @@ fun DemoPage(title: String, lines: List<String>, modifier: Modifier = Modifier) 
             border = BorderStroke(1.dp, Archive.Hairline), modifier = Modifier.fillMaxSize(),
         ) {
             Column(Modifier.padding(22.dp)) {
-                Eyebrow("Receipt · Receipts")
+                Eyebrow(eyebrow)
                 Spacer(Modifier.height(6.dp))
                 Text(title, color = Archive.Ink, fontFamily = Serif,
                     fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
@@ -939,11 +939,11 @@ fun RedactPreviewScreen(onBack: () -> Unit = {}) {
                 DemoPage("Driver license — Demo", listOf(
                     "Sample Person", "DEMO-0000", "", "Date of birth   01 Jan 1990",
                     "Address         123 Demo Street", "", "Class D · Expires Jan 4, 2027",
-                ), Modifier.fillMaxSize())
+                ), Modifier.fillMaxSize(), eyebrow = "ID · IDs")
                 // Redaction boxes burned into the export, original untouched
-                Box(Modifier.fillMaxWidth(0.62f).height(26.dp).offset(x = 44.dp, y = 218.dp)
+                Box(Modifier.fillMaxWidth(0.62f).height(26.dp).offset(x = 44.dp, y = 190.dp)
                     .background(Color.Black))
-                Box(Modifier.fillMaxWidth(0.78f).height(26.dp).offset(x = 44.dp, y = 262.dp)
+                Box(Modifier.fillMaxWidth(0.78f).height(26.dp).offset(x = 44.dp, y = 216.dp)
                     .background(Color.Black))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
