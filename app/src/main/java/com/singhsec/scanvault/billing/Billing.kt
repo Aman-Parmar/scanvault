@@ -48,11 +48,11 @@ class BillingManager(context: Context, private val onProChanged: (Boolean) -> Un
         val subParams = QueryProductDetailsParams.newBuilder().setProductList(
             Products.subs.map { QueryProductDetailsParams.Product.newBuilder().setProductId(it).setProductType(BillingClient.ProductType.SUBS).build() }
         ).build()
-        client.queryProductDetailsAsync(subParams) { _, list -> mergeDetails(list) }
+        client.queryProductDetailsAsync(subParams) { _, result -> mergeDetails(result.productDetailsList) }
         val inappParams = QueryProductDetailsParams.newBuilder().setProductList(
             listOf(QueryProductDetailsParams.Product.newBuilder().setProductId(Products.LIFETIME).setProductType(BillingClient.ProductType.INAPP).build())
         ).build()
-        client.queryProductDetailsAsync(inappParams) { _, list -> mergeDetails(list) }
+        client.queryProductDetailsAsync(inappParams) { _, result -> mergeDetails(result.productDetailsList) }
     }
 
     private fun mergeDetails(list: List<ProductDetails>) {

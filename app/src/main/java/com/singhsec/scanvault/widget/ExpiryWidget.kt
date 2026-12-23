@@ -27,11 +27,11 @@ class ExpiryWidget : GlanceAppWidget() {
         val due = Expiry.due(docs, { it.expiryDate?.let(LocalDate::ofEpochDay) }, windowDays = 60).take(3)
         provideContent {
             Column(
-                Modifier.fillMaxSize().background(ColorProvider(Color(0xFF0E3B2E))).padding(14.dp)
+                GlanceModifier.fillMaxSize().background(ColorProvider(Color(0xFF0E3B2E))).padding(14.dp)
                     .clickable(actionStartActivity<MainActivity>()),
             ) {
                 Text("FolioVault · Expiring", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = ColorProvider(Color.White)))
-                Spacer(Modifier.height(6.dp))
+                Spacer(GlanceModifier.height(6.dp))
                 if (due.isEmpty()) {
                     Text("Nothing expires in the next 60 days.", style = TextStyle(fontSize = 13.sp, color = ColorProvider(Color(0xFFD9EDE4))))
                 } else due.forEach { d ->
