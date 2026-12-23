@@ -79,8 +79,7 @@ fun SettingsScreen(
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item {
                 Column {
-                    Text("The archive,
-kept your way.", fontFamily = Serif, fontSize = 32.sp, lineHeight = 36.sp)
+                    Text("The archive,\nkept your way.", fontFamily = Serif, fontSize = 32.sp, lineHeight = 36.sp)
                     Spacer(Modifier.height(8.dp))
                     TrustLine("Everything here lives on this phone.", MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(14.dp))
