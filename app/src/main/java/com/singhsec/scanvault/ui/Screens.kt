@@ -408,8 +408,7 @@ fun OnboardingScreen(onDone: () -> Unit = {}, onScan: () -> Unit = onDone) {
             VaultDial(Modifier.size(190.dp))
         }
         Spacer(Modifier.height(34.dp))
-        Text("Scan. Search.
-Locked.", fontFamily = Serif, fontSize = 38.sp, lineHeight = 42.sp)
+        Text("Scan. Search.\nLocked.", fontFamily = Serif, fontSize = 38.sp, lineHeight = 42.sp)
         Spacer(Modifier.height(12.dp))
         TrustLine("No account. No cloud. Only on this phone.",
             MaterialTheme.colorScheme.onSurfaceVariant)
@@ -558,8 +557,7 @@ fun PaywallScreen(
         ) {
             item {
                 Column {
-                    Text("The whole archive,
-without a ceiling.", fontFamily = Serif,
+                    Text("The whole archive,\nwithout a ceiling.", fontFamily = Serif,
                         fontSize = 34.sp, lineHeight = 39.sp)
                     Spacer(Modifier.height(12.dp))
                     TrustLine(
