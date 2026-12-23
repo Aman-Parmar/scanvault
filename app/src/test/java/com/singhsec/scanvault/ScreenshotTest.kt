@@ -38,7 +38,7 @@ val demoDocs = listOf(
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w411dp-h891dp")
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi")
 class ScreenshotTest {
     @get:Rule val composeRule = createComposeRule()
 

@@ -76,7 +76,7 @@ class VaultRepo(private val context: Context) {
         pfd.use {
             val renderer = PdfRenderer(it)
             renderer.use { r ->
-                for (i in 0 until r.pageCount) {
+                for (i in 0 until minOf(r.pageCount, 200)) { // sanity cap against pathological PDFs
                     r.openPage(i).use { page ->
                         val scale = 1754f / maxOf(page.width, 1)
                         val w = (page.width * scale).toInt().coerceAtLeast(1)

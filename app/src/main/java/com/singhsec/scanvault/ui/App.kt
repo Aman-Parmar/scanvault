@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.glance.appwidget.updateAll
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -96,7 +97,10 @@ fun FolioApp(activity: FragmentActivity) {
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
 
     LaunchedEffect(Unit) { billing.start(); ExpiryReminderWorker.schedule(context) }
-    LaunchedEffect(docs) { if (isPro && docs.isNotEmpty()) WearSync.pushExpiry(context, docs) }
+    LaunchedEffect(docs) {
+        if (isPro && docs.isNotEmpty()) WearSync.pushExpiry(context, docs)
+        runCatching { com.singhsec.scanvault.widget.ExpiryWidget().updateAll(context) }
+    }
     LaunchedEffect(billingMessage) { billingMessage?.let { toast(it); billing.clearMessage() } }
     LaunchedEffect(settings.flagSecure) {
         if (settings.flagSecure) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)

@@ -167,9 +167,9 @@ fun DetailScreen(
                         LaunchedEffect(page.id, page.rotation, page.filter) {
                             bmp = withContext(Dispatchers.IO) { repo.loadBitmap(page, 1200) }
                         }
-                        Box(Modifier.fillMaxWidth().aspectRatio(0.78f).background(androidx.compose.ui.graphics.Color.White, RoundedCornerShape(10.dp))) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(bmp?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 0.78f).background(androidx.compose.ui.graphics.Color.White, RoundedCornerShape(10.dp))) {
                             bmp?.let {
-                                Image(it.asImageBitmap(), "Page ${index + 1}", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                Image(it.asImageBitmap(), "Page ${index + 1}", Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
                             } ?: Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                             val rects = RedactRect.parseAll(page.redactions)
                             if (rects.isNotEmpty()) Canvas(Modifier.fillMaxSize()) {
