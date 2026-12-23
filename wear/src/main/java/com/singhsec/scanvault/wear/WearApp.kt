@@ -62,7 +62,8 @@ class WearMainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
                 var items by remember { mutableStateOf(WearStore.load(this)) }
                 LaunchedEffect(Unit) { items = WearStore.load(this@WearMainActivity) }
-                Scaffold(timeText = { TimeText() }) {
+                Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    TimeText(Modifier.align(Alignment.TopCenter))
                     ScalingLazyColumn(
                         Modifier.fillMaxSize().background(Color.Black),
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 36.dp),
