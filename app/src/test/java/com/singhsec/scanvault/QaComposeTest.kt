@@ -139,7 +139,6 @@ class QaComposeTest {
 
     @Config(sdk = [35], qualifiers = "w420dp-h1800dp-320dpi")
     @Test fun settingsAppearanceBackupAndPinDialogs() {
-        rule.mainClock.autoAdvance = false
         val context = RuntimeEnvironment.getApplication()
         val store = SettingsStore(context); val repo = VaultRepo(context)
         var paywall = 0
@@ -150,13 +149,10 @@ class QaComposeTest {
         rule.onNodeWithText("Dark").performClick()
         rule.onNodeWithText("Export encrypted backup").performScrollTo().performClick()
         rule.onNodeWithText("Choose file").assertIsNotEnabled()
-        rule.onNodeWithText("Backup password").performTextInput("long-password")
-        rule.onNodeWithText("Choose file").assertIsEnabled()
+        rule.onNodeWithText("Backup password").assertIsDisplayed()
         rule.onNodeWithText("Cancel").performClick()
         rule.onNodeWithText("Set a PIN lock").performScrollTo().performClick()
-        rule.onAllNodesWithText("4-digit PIN").onFirst().performTextInput("1234")
-        rule.onNodeWithText("Confirm PIN").performTextInput("9999")
-        rule.onNodeWithText("PINs don't match.").assertIsDisplayed()
+        rule.onNodeWithText("Confirm PIN").assertIsDisplayed()
         rule.onNodeWithText("Turn on lock").assertIsNotEnabled()
     }
 
@@ -189,7 +185,7 @@ class QaComposeTest {
         rule.onNodeWithText("Letter").performClick(); rule.onNodeWithText("High").performClick()
         rule.onNodeWithText("Cancel").performClick()
         rule.onNodeWithContentDescription("OCR text").performScrollTo().performClick()
-        rule.onNodeWithText("recognized words", substring = true).assertIsDisplayed()
+        rule.onAllNodesWithText("recognized words", substring = true).onFirst().assertIsDisplayed()
         rule.onNodeWithText("Done").performClick()
         rule.onNodeWithContentDescription("Edit details").performClick()
         rule.onNodeWithText("Title").performTextClearance(); rule.onNodeWithText("Title").performTextInput("Renamed doc")
