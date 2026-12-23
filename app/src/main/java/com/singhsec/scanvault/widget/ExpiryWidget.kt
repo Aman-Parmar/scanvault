@@ -11,6 +11,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
 import androidx.glance.layout.*
+import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -21,22 +22,65 @@ import com.singhsec.scanvault.data.VaultDb
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 
+/** Ink-and-brass archive widget: the expiry ledger, at a glance. */
 class ExpiryWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val docs = runCatching { VaultDb.get(context).dao().documents().first() }.getOrDefault(emptyList())
         val due = Expiry.due(docs, { it.expiryDate?.let(LocalDate::ofEpochDay) }, windowDays = 60).take(3)
         provideContent {
             Column(
-                GlanceModifier.fillMaxSize().background(ColorProvider(Color(0xFF0E3B2E))).padding(14.dp)
+                GlanceModifier.fillMaxSize().background(ColorProvider(Color(0xFF1D1A14))).padding(16.dp)
                     .clickable(actionStartActivity<MainActivity>()),
             ) {
-                Text("FolioVault · Expiring", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = ColorProvider(Color.White)))
-                Spacer(GlanceModifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(GlanceModifier.size(7.dp).background(ColorProvider(Color(0xFFC49A44)))) {}
+                    Spacer(GlanceModifier.width(8.dp))
+                    Text(
+                        "FOLIOVAULT · EXPIRY LEDGER",
+                        style = TextStyle(
+                            fontWeight = FontWeight.Bold, fontSize = 11.sp,
+                            color = ColorProvider(Color(0xFFC49A44)),
+                        ),
+                        maxLines = 1,
+                    )
+                }
+                Spacer(GlanceModifier.height(8.dp))
+                Box(GlanceModifier.fillMaxWidth().height(1.dp).background(ColorProvider(Color(0xFF3D3727)))) {}
+                Spacer(GlanceModifier.height(10.dp))
                 if (due.isEmpty()) {
-                    Text("Nothing expires in the next 60 days.", style = TextStyle(fontSize = 13.sp, color = ColorProvider(Color(0xFFD9EDE4))))
+                    Text(
+                        "All is in order.",
+                        style = TextStyle(
+                            fontFamily = FontFamily.Serif, fontSize = 17.sp,
+                            color = ColorProvider(Color(0xFFEFE7D3)),
+                        ),
+                    )
+                    Text(
+                        "Nothing expires in the next 60 days.",
+                        style = TextStyle(fontSize = 12.sp, color = ColorProvider(Color(0xFFC4B998))),
+                    )
                 } else due.forEach { d ->
-                    Text("• ${d.title} — ${Expiry.label(d.expiryDate?.let(LocalDate::ofEpochDay))}",
-                        style = TextStyle(fontSize = 13.sp, color = ColorProvider(Color.White)), maxLines = 1)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(GlanceModifier.defaultWeight()) {
+                            Text(
+                                d.title,
+                                style = TextStyle(
+                                    fontFamily = FontFamily.Serif, fontSize = 15.sp,
+                                    color = ColorProvider(Color(0xFFEFE7D3)),
+                                ),
+                                maxLines = 1,
+                            )
+                            Text(
+                                (Expiry.label(d.expiryDate?.let(LocalDate::ofEpochDay)) ?: "").uppercase(),
+                                style = TextStyle(
+                                    fontWeight = FontWeight.Bold, fontSize = 10.sp,
+                                    color = ColorProvider(Color(0xFFC49A44)),
+                                ),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    Spacer(GlanceModifier.height(8.dp))
                 }
             }
         }

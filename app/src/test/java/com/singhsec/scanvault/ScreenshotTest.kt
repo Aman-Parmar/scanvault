@@ -25,11 +25,11 @@ val demoDocs = listOf(
     UiDoc(1, "Corner Grocery receipt", DocType.RECEIPT, "Receipts", listOf("groceries"), true,
         null, ExpiryState.NONE, "$18.08", 1, "Milk, sourdough, eggs — TOTAL $18.08", "Dec 20, 2026"),
     UiDoc(2, "Driver license (demo)", DocType.ID, "IDs", emptyList(), true,
-        "Expires in 12 days", ExpiryState.SOON, null, 2, "Sample Person · DEMO-0000", ""),
+        "Expires in 12 days", ExpiryState.SOON, null, 2, "Sample Person · DEMO-0000", "", expiryDays = 12L, expiryDateLabel = "Renewal Jan 4, 2027"),
     UiDoc(3, "Washer warranty", DocType.WARRANTY, "Home", listOf("appliances"), false,
-        "Expires in 26 days", ExpiryState.SOON, null, 3, "Serial DEMO123 · parts and labor", ""),
+        "Expires in 26 days", ExpiryState.SOON, null, 3, "Washer serial DEMO123 · parts and labor", "", expiryDays = 26L, expiryDateLabel = "Renewal Jan 18, 2027"),
     UiDoc(4, "Apartment lease 2026", DocType.CONTRACT, "Home", emptyList(), false,
-        "Expires in 5 days", ExpiryState.URGENT, null, 8, "Renewal terms and notice period", ""),
+        "Expires in 5 days", ExpiryState.URGENT, null, 8, "Renewal terms and notice period", "", expiryDays = 5L, expiryDateLabel = "Renewal Dec 28, 2026"),
     UiDoc(5, "Dental visit summary", DocType.MEDICAL, "Health", emptyList(), false,
         null, ExpiryState.NONE, "$120.00", 2, "Cleaning and checkup — demo clinic", "Nov 4, 2026"),
     UiDoc(6, "2025 tax return (demo)", DocType.TAX, "Tax", listOf("2025"), false,
@@ -76,6 +76,10 @@ class ScreenshotTest {
     @Test fun homeDark() = shot("08-home-dark", dark = true) {
         HomeScreen(demoDocs, "", {}, listOf("Inbox", "Receipts", "IDs", "Home"), null, {},
             isPro = true, docCount = 6)
+    }
+
+    @Test fun emptyArchive() = shot("10-empty-archive") {
+        HomeScreen(emptyList(), "", {}, listOf("Inbox"), null, {}, isPro = false, docCount = 0)
     }
 
     @Test fun watch() {

@@ -1,5 +1,7 @@
 package com.singhsec.scanvault.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,39 +17,57 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.singhsec.scanvault.billing.OfferUi
 import com.singhsec.scanvault.core.DocType
 import com.singhsec.scanvault.core.ExpiryState
-
-val DeepGreen = Color(0xFF0E3B2E)
-val Mint = Color(0xFF2FBF8F)
-val Paper = Color(0xFFF7F5EF)
+import kotlinx.coroutines.delay
 
 @Composable
 fun FolioTheme(dark: Boolean, content: @Composable () -> Unit) {
     val scheme = if (dark) darkColorScheme(
-        primary = Mint, onPrimary = Color(0xFF06231A), background = Color(0xFF101613),
-        surface = Color(0xFF1A211D), onSurface = Color(0xFFE8EDE9), surfaceVariant = Color(0xFF243029),
-        onSurfaceVariant = Color(0xFFB9C6BE), primaryContainer = Color(0xFF14532D),
-        onPrimaryContainer = Color(0xFFD9EDE4), secondaryContainer = Color(0xFF243029),
-        onSecondaryContainer = Color(0xFFE8EDE9), tertiaryContainer = Color(0xFF243029),
-        onTertiaryContainer = Color(0xFFE8EDE9),
+        primary = Archive.BrassBright, onPrimary = Archive.Night,
+        secondary = Archive.NightSoft, onSecondary = Archive.Night,
+        background = Archive.Night, onBackground = Archive.NightInk,
+        surface = Archive.NightSheet, onSurface = Archive.NightInk,
+        surfaceVariant = Color(0xFF2A2519), onSurfaceVariant = Archive.NightSoft,
+        primaryContainer = Color(0xFF3A2F16), onPrimaryContainer = Archive.BrassPale,
+        secondaryContainer = Color(0xFF2A2519), onSecondaryContainer = Archive.NightInk,
+        tertiaryContainer = Color(0xFF2A2519), onTertiaryContainer = Archive.NightInk,
+        outline = Archive.NightFaint, outlineVariant = Archive.NightHairline,
+        error = Color(0xFFD98A7A),
     ) else lightColorScheme(
-        primary = DeepGreen, onPrimary = Color.White, secondary = Mint,
-        background = Paper, surface = Color.White, onSurface = Color(0xFF17211C),
-        surfaceVariant = Color(0xFFE7EFE9), onSurfaceVariant = Color(0xFF44534A),
-        primaryContainer = Color(0xFFDFF2E7), onPrimaryContainer = DeepGreen,
-        secondaryContainer = Color(0xFFE7EFE9), onSecondaryContainer = Color(0xFF17211C),
-        tertiaryContainer = Color(0xFFE7EFE9), onTertiaryContainer = Color(0xFF17211C),
+        primary = Archive.Ink, onPrimary = Archive.Ivory,
+        secondary = Archive.Brass, onSecondary = Color.White,
+        background = Archive.Ivory, onBackground = Archive.Ink,
+        surface = Archive.Sheet, onSurface = Archive.Ink,
+        surfaceVariant = Color(0xFFECE2CC), onSurfaceVariant = Archive.InkSoft,
+        primaryContainer = Archive.BrassPale, onPrimaryContainer = Archive.Ink,
+        secondaryContainer = Color(0xFFECE2CC), onSecondaryContainer = Archive.Ink,
+        tertiaryContainer = Color(0xFFECE2CC), onTertiaryContainer = Archive.Ink,
+        outline = Archive.InkFaint, outlineVariant = Archive.Hairline,
+        error = Archive.Oxblood,
     )
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(
+        colorScheme = scheme,
+        typography = archiveTypography(),
+        shapes = Shapes(
+            extraSmall = RoundedCornerShape(2.dp), small = RoundedCornerShape(4.dp),
+            medium = RoundedCornerShape(6.dp), large = RoundedCornerShape(8.dp),
+            extraLarge = RoundedCornerShape(12.dp),
+        ),
+        content = content,
+    )
 }
 
 data class UiDoc(
@@ -56,6 +76,7 @@ data class UiDoc(
     val expiryLabel: String? = null, val expiryState: ExpiryState = ExpiryState.NONE,
     val total: String? = null, val pageCount: Int = 1, val snippet: String = "",
     val dateLabel: String = "",
+    val expiryDays: Long? = null, val expiryDateLabel: String = "",
 )
 
 fun typeIcon(type: DocType): ImageVector = when (type) {
@@ -68,58 +89,161 @@ fun typeIcon(type: DocType): ImageVector = when (type) {
     DocType.OTHER -> Icons.Filled.InsertDriveFile
 }
 
+/** Kept name for callers; now rendered as an inked expiry stamp, not a chip. */
 @Composable
-fun ExpiryChip(label: String, state: ExpiryState) {
-    val (bg, fg) = when (state) {
-        ExpiryState.EXPIRED, ExpiryState.URGENT -> Color(0xFFF9DEDC) to Color(0xFF8C1D18)
-        ExpiryState.SOON -> Color(0xFFFFF0C2) to Color(0xFF6B5200)
-        else -> Color(0xFFDFF2E7) to DeepGreen
+fun ExpiryChip(label: String, state: ExpiryState) = ExpiryStamp(label, state)
+
+/**
+ * A document as a paper sheet in the archive: layered page edges, a type-coded
+ * spine tab down the left, serif title, stamped expiry.
+ */
+@Composable
+fun DocCard(
+    doc: UiDoc, query: String = "",
+    onClick: () -> Unit = {}, onFavorite: () -> Unit = {},
+) {
+    val dark = MaterialTheme.colorScheme.background == Archive.Night
+    val edge = if (dark) Archive.NightEdge else Archive.SheetEdge
+    Box(Modifier.fillMaxWidth().padding(end = 3.dp, bottom = 3.dp)) {
+        // Page edges peeking out behind the sheet
+        Box(Modifier.matchParentSize().offset(x = 3.dp, y = 3.dp)
+            .background(edge, RoundedCornerShape(4.dp)))
+        Box(Modifier.matchParentSize().offset(x = 1.5.dp, y = 1.5.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp)))
+        Surface(
+            onClick = onClick, modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(4.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Row(Modifier.height(IntrinsicSize.Min)) {
+                // Spine tab, colour-coded by document type
+                Box(Modifier.width(7.dp).fillMaxHeight().background(Archive.spine(doc.type)))
+                Column(Modifier.weight(1f).padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Eyebrow("${doc.type.label} · ${doc.folder}", color = Archive.spine(doc.type),
+                            modifier = Modifier.weight(1f))
+                        IconButton(onClick = onFavorite, modifier = Modifier.size(40.dp)) {
+                            Icon(
+                                if (doc.favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                                if (doc.favorite) "Remove favorite" else "Add favorite",
+                                tint = if (doc.favorite) Archive.BrassBright else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
+                    }
+                    Text(doc.title, fontFamily = Serif, fontSize = 20.sp, lineHeight = 24.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (doc.snippet.isNotBlank()) {
+                        Spacer(Modifier.height(3.dp))
+                        HighlightedText(
+                            doc.snippet, query,
+                            style = TextStyle(fontFamily = Serif, fontStyle = FontStyle.Italic, fontSize = 13.5.sp, lineHeight = 18.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            listOf("${doc.pageCount} page${if (doc.pageCount == 1) "" else "s"}", doc.dateLabel)
+                                .filter { it.isNotBlank() }.joinToString("  ·  "),
+                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            modifier = Modifier.weight(1f),
+                        )
+                        doc.total?.let {
+                            Text(it, fontFamily = Serif, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                                style = TextStyle(fontFeatureSettings = "tnum"))
+                        }
+                    }
+                    doc.expiryLabel?.let {
+                        Spacer(Modifier.height(9.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ExpiryStamp(it, doc.expiryState)
+                            if (doc.expiryDateLabel.isNotBlank()) {
+                                Spacer(Modifier.width(10.dp))
+                                Text(doc.expiryDateLabel, fontSize = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = TextStyle(fontFeatureSettings = "tnum"))
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
-    Surface(color = bg, shape = RoundedCornerShape(50)) {
-        Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Schedule, null, Modifier.size(13.dp), tint = fg)
-            Spacer(Modifier.width(4.dp))
-            Text(label, fontSize = 11.sp, color = fg, fontWeight = FontWeight.SemiBold)
+}
+
+/** The ceremonial scan dock: ink bar, brass scan medallion at its centre. */
+@Composable
+private fun ScanDock(onScan: () -> Unit, onImport: () -> Unit, onCamera: () -> Unit) {
+    val dark = MaterialTheme.colorScheme.background == Archive.Night
+    Surface(color = if (dark) Color(0xFF1E1A12) else Archive.Ink) {
+        Column {
+            Box(Modifier.fillMaxWidth().height(1.5.dp).background(Archive.BrassBright.copy(alpha = 0.8f)))
+            Row(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DockAction(Icons.Filled.FileUpload, "Import", Modifier.weight(1f), onImport)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1.2f)) {
+                    var pressed by remember { mutableStateOf(false) }
+                    LaunchedEffect(pressed) { if (pressed) { delay(180); pressed = false } }
+                    val scale by animateFloatAsState(if (pressed) 0.93f else 1f, tween(140), label = "scanPress")
+                    Box(
+                        Modifier.size(62.dp).offset(y = (-14).dp)
+                            .graphicsLayer { scaleX = scale; scaleY = scale }
+                            .clip(CircleShape).background(Archive.BrassBright)
+                            .border(2.dp, Archive.Brass, CircleShape)
+                            .clickable { pressed = true; onScan() }
+                            .semantics { contentDescription = "Scan a document" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Filled.DocumentScanner, null, tint = Archive.Ink, modifier = Modifier.size(30.dp))
+                    }
+                    Text("SCAN", color = Archive.BrassBright, fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 2.5.sp,
+                        modifier = Modifier.offset(y = (-8).dp))
+                }
+                DockAction(Icons.Filled.PhotoCamera, "Camera", Modifier.weight(1f), onCamera)
+            }
         }
     }
 }
 
 @Composable
-fun DocCard(doc: UiDoc, onClick: () -> Unit = {}, onFavorite: () -> Unit = {}) {
-    Card(
-        onClick = onClick, modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(1.dp),
+private fun DockAction(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.heightIn(min = 52.dp).clickable(onClick = onClick)
+            .semantics { contentDescription = label },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
-            ) { Icon(typeIcon(doc.type), doc.type.label, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp)) }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(doc.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(icon, null, tint = Archive.BrassPale, modifier = Modifier.size(23.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(label.uppercase(), color = Archive.BrassPale, fontSize = 10.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+    }
+}
+
+/** Folder index tabs — text with a brass underline, like a filing-cabinet divider. */
+@Composable
+private fun FolderTabs(folders: List<String>, selected: String?, onFolder: (String?) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+        (listOf<String?>(null) + folders).forEach { folder ->
+            val isSelected = selected == folder
+            Column(
+                Modifier.heightIn(min = 48.dp).clickable { onFolder(folder) }
+                    .semantics { contentDescription = "Folder ${folder ?: "All"}" },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
+            ) {
                 Text(
-                    listOf(doc.type.label, doc.folder, "${doc.pageCount} page${if (doc.pageCount == 1) "" else "s"}", doc.dateLabel)
-                        .filter { it.isNotBlank() }.joinToString(" · "),
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    (folder ?: "All").uppercase(),
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp,
+                    color = if (isSelected) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                 )
-                if (doc.snippet.isNotBlank()) Text(doc.snippet, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    doc.expiryLabel?.let { ExpiryChip(it, doc.expiryState) }
-                    doc.total?.let {
-                        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(50)) {
-                            Text(it, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
-            IconButton(onClick = onFavorite) {
-                Icon(if (doc.favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    if (doc.favorite) "Remove favorite" else "Add favorite",
-                    tint = if (doc.favorite) Color(0xFFF2A900) else MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.width(if (isSelected) 30.dp else 0.dp).height(2.5.dp)
+                    .background(Archive.BrassBright))
             }
         }
     }
@@ -136,74 +260,131 @@ fun HomeScreen(
     onExpiry: () -> Unit = {}, onSettings: () -> Unit = {}, onPaywall: () -> Unit = {},
 ) {
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Column { Text("FolioVault", fontWeight = FontWeight.Bold); Text("On your phone. Nowhere else.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
-                actions = {
-                    IconButton(onClick = onExpiry) { Icon(Icons.Filled.Schedule, "Expiry dashboard") }
-                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, "Settings") }
-                },
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = onScan, containerColor = MaterialTheme.colorScheme.primary) {
-                Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(8.dp)); Text("Scan")
-            }
-        },
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = { ScanDock(onScan, onImport, onCamera) },
     ) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(
+            Modifier.padding(pad).fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Column(Modifier.statusBarsPadding().padding(top = 10.dp)) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f)) {
+                            Eyebrow("The private archive")
+                            Spacer(Modifier.height(4.dp))
+                            Text("FolioVault", fontFamily = Serif, fontSize = 40.sp, lineHeight = 42.sp)
+                            TrustLine("Your documents, only on this phone.",
+                                MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        IconButton(onClick = onExpiry, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Filled.Schedule, "Expiry ledger", tint = Archive.Brass)
+                        }
+                        IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Filled.Settings, "Settings", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    DiamondRule()
+                }
+            }
             item {
                 OutlinedTextField(
                     value = query, onValueChange = onQuery, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(if (isPro) "Search titles and text inside scans" else "Search titles (Pro searches inside scans)") },
-                    leadingIcon = { Icon(Icons.Filled.Search, null) }, singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    placeholder = {
+                        Text(
+                            if (isPro) "Search titles and text inside scans"
+                            else "Search titles — Pro searches inside scans",
+                            fontFamily = Serif, fontStyle = FontStyle.Italic, fontSize = 15.sp,
+                        )
+                    },
+                    leadingIcon = { Icon(Icons.Filled.Search, null, tint = Archive.Brass) },
+                    trailingIcon = if (query.isNotEmpty()) {
+                        { IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, "Clear search") } }
+                    } else null,
+                    singleLine = true, shape = RoundedCornerShape(4.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedBorderColor = Archive.Brass,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    ),
                 )
             }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    FilterChip(selected = selectedFolder == null, onClick = { onFolder(null) }, label = { Text("All") })
-                    folders.forEach { f -> FilterChip(selected = selectedFolder == f, onClick = { onFolder(f) }, label = { Text(f) }) }
-                    FilterChip(selected = false, onClick = onImport, label = { Text("Import") },
-                        leadingIcon = { Icon(Icons.Filled.FileUpload, null, Modifier.size(16.dp)) })
-                    FilterChip(selected = false, onClick = onCamera, label = { Text("Camera") },
-                        leadingIcon = { Icon(Icons.Filled.PhotoCamera, null, Modifier.size(16.dp)) })
+            item { FolderTabs(folders, selectedFolder, onFolder) }
+            if (!isPro) item {
+                Column(Modifier.fillMaxWidth().clickable(onClick = onPaywall)
+                    .semantics { contentDescription = "Free plan, $docCount of 10 documents. View Pro." }) {
+                    Hairline()
+                    Row(Modifier.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Eyebrow("Free archive · $docCount of 10 folios")
+                            Spacer(Modifier.height(5.dp))
+                            // Ledger progress: brass portion of a hairline
+                            Box(Modifier.fillMaxWidth(0.72f).height(2.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant)) {
+                                Box(Modifier.fillMaxWidth((docCount / 10f).coerceIn(0f, 1f)).height(2.dp)
+                                    .background(Archive.BrassBright))
+                            }
+                            Spacer(Modifier.height(5.dp))
+                            Text("Pro removes the ceiling — unlimited folios, OCR search, expiry watch.",
+                                fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("PRO", color = Archive.Brass, fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp, letterSpacing = 2.sp)
+                        Icon(Icons.Filled.ChevronRight, null, tint = Archive.Brass, modifier = Modifier.size(20.dp))
+                    }
+                    Hairline()
                 }
             }
-            if (!isPro) item {
-                Card(onClick = onPaywall, colors = CardDefaults.cardColors(containerColor = DeepGreen), shape = RoundedCornerShape(18.dp)) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.WorkspacePremium, null, tint = Mint)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Free plan · $docCount of 10 documents", color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Text("Pro unlocks unlimited documents, OCR search, expiry watch, sign & redact.", color = Color(0xFFD9EDE4), fontSize = 12.sp)
-                        }
-                        Icon(Icons.Filled.ChevronRight, null, tint = Color.White)
-                    }
+            if (docs.isNotEmpty()) item {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Eyebrow(if (query.isNotBlank()) "Found in the archive" else "In the archive",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text("${docs.size}", fontFamily = Serif, fontSize = 15.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = TextStyle(fontFeatureSettings = "tnum"))
                 }
             }
             if (docs.isEmpty()) item {
-                Column(Modifier.fillMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Filled.DocumentScanner, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.height(12.dp))
-                    Text(when {
-                        docCount == 0 -> "No documents yet"
-                        query.isNotBlank() -> "Nothing matches “$query”"
-                        else -> "Nothing in this folder yet"
-                    }, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                    Text(if (docCount == 0)
-                        "Scan a receipt, ID, warranty or contract.\nIt stays on this phone — no account, no cloud."
-                    else "Try a different search or folder — your documents are still here.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 36.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    FolioIllustration(Modifier.size(190.dp, 150.dp),
+                        dark = MaterialTheme.colorScheme.background == Archive.Night)
+                    Spacer(Modifier.height(20.dp))
+                    Text(
+                        when {
+                            docCount == 0 -> "An empty archive,\nready for its first folio."
+                            query.isNotBlank() -> "Nothing in the archive\nmatches “$query”."
+                            else -> "This drawer is empty."
+                        },
+                        fontFamily = Serif, fontSize = 24.sp, lineHeight = 30.sp, textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    TrustLine(
+                        if (docCount == 0) "Scan a receipt, ID, warranty or contract.\nIt stays on this phone — no account, no cloud."
+                        else "Try a different search or drawer —\nyour documents are still here.",
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     if (docCount == 0) {
-                        Spacer(Modifier.height(16.dp))
-                        Button(onClick = onScan) { Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(8.dp)); Text("Scan your first document") }
+                        Spacer(Modifier.height(20.dp))
+                        Button(onClick = onScan, modifier = Modifier.height(52.dp),
+                            shape = RoundedCornerShape(4.dp)) {
+                            Icon(Icons.Filled.DocumentScanner, null, tint = Archive.BrassBright)
+                            Spacer(Modifier.width(9.dp)); Text("Scan your first document")
+                        }
                     }
                 }
             }
-            items(docs, key = { it.id }) { doc -> DocCard(doc, onClick = { onDoc(doc) }, onFavorite = { onFavorite(doc) }) }
-            item { Spacer(Modifier.height(72.dp)) }
+            items(docs, key = { it.id }) { doc ->
+                Box(Modifier.animateItem()) {
+                    DocCard(doc, query = query, onClick = { onDoc(doc) }, onFavorite = { onFavorite(doc) })
+                }
+            }
+            item { Spacer(Modifier.height(18.dp)) }
         }
     }
 }
@@ -212,54 +393,144 @@ fun HomeScreen(
 fun OnboardingScreen(onDone: () -> Unit = {}) {
     var page by remember { mutableIntStateOf(0) }
     val pages = listOf(
-        Triple(Icons.Filled.DocumentScanner, "Paper in. PDF out.", "Scan receipts, IDs, warranties and contracts with automatic edge detection and cleanup."),
-        Triple(Icons.Filled.Search, "Find it by what's inside", "On-device OCR reads every page, so searching “washer” finds the warranty (Pro) — no cloud, no account."),
-        Triple(Icons.Filled.Schedule, "Never miss an expiry", "IDs, warranties and contracts get renewal reminders on your phone and watch."),
-        Triple(Icons.Filled.Lock, "Private by design", "No ads, no analytics, no internet permission. Lock the vault with biometrics or a PIN. Export is always free."),
+        Triple("Paper in. PDF out.", "Scan receipts, IDs, warranties and contracts with automatic edge detection and cleanup.", 0),
+        Triple("Find it by what's inside", "On-device OCR reads every page, so searching “washer” finds the warranty (Pro) — no cloud, no account.", 1),
+        Triple("Never miss an expiry", "IDs, warranties and contracts are stamped with their dates and watched for you — phone and watch.", 2),
+        Triple("Your documents,\nonly on this phone.", "No ads, no analytics, no internet permission. Lock the vault with biometrics or a PIN. Export is always free.", 3),
     )
-    val (icon, title, body) = pages[page]
-    Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Box(Modifier.size(112.dp).clip(CircleShape).background(DeepGreen), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(54.dp), tint = Mint)
+    val (title, body, motif) = pages[page]
+    val roman = listOf("I", "II", "III", "IV")
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 28.dp).statusBarsPadding().navigationBarsPadding(),
+    ) {
+        Spacer(Modifier.height(26.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Eyebrow("FolioVault", modifier = Modifier.weight(1f))
+            Text("${roman[page]} / IV", fontFamily = Serif, fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = TextStyle(fontFeatureSettings = "tnum"))
         }
-        Spacer(Modifier.height(28.dp))
-        Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(12.dp))
-        Text(body, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(32.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            pages.indices.forEach { i ->
-                Box(Modifier.size(if (i == page) 22.dp else 8.dp, 8.dp).clip(RoundedCornerShape(50))
-                    .background(if (i == page) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant))
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.outlineVariant)) {
+            val frac by animateFloatAsState((page + 1) / pages.size.toFloat(), tween(400), label = "onboardProgress")
+            Box(Modifier.fillMaxWidth(frac).height(2.dp).background(Archive.BrassBright))
+        }
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            when (motif) {
+                3 -> VaultDial(Modifier.size(196.dp))
+                2 -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    FolioIllustration(Modifier.size(210.dp, 165.dp),
+                        dark = MaterialTheme.colorScheme.background == Archive.Night)
+                    ExpiryStamp("Expires in 12 days", ExpiryState.SOON,
+                        Modifier.offset(y = (-26).dp))
+                }
+                else -> FolioIllustration(Modifier.size(230.dp, 185.dp),
+                    dark = MaterialTheme.colorScheme.background == Archive.Night)
             }
         }
-        Spacer(Modifier.height(28.dp))
-        Button(onClick = { if (page < pages.lastIndex) page++ else onDone() }, Modifier.fillMaxWidth().height(54.dp)) {
-            Text(if (page < pages.lastIndex) "Continue" else "Start scanning")
+        Spacer(Modifier.height(30.dp))
+        Text(title, fontFamily = Serif, fontSize = 33.sp, lineHeight = 38.sp)
+        Spacer(Modifier.height(12.dp))
+        Text(body, fontSize = 16.sp, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.weight(1.2f))
+        Button(
+            onClick = { if (page < pages.lastIndex) page++ else onDone() },
+            Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(4.dp),
+        ) { Text(if (page < pages.lastIndex) "Continue" else "Open the archive") }
+        Box(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.Center) {
+            if (page < pages.lastIndex) TextButton(onClick = onDone) {
+                Text("Skip", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        if (page < pages.lastIndex) TextButton(onClick = onDone) { Text("Skip") }
+        Spacer(Modifier.height(10.dp))
     }
 }
 
+/** Expiry as a calm ledger: big tabular day counts, soonest first. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExpiryScreen(docs: List<UiDoc>, onBack: () -> Unit = {}, onDoc: (UiDoc) -> Unit = {}) {
-    Scaffold(topBar = { TopAppBar(title = { Text("Expiry dashboard") },
-        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } }) }) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val urgent = docs.count { it.expiryState == ExpiryState.URGENT || it.expiryState == ExpiryState.EXPIRED }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Eyebrow("Expiry ledger") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+    ) { pad ->
+        LazyColumn(
+            Modifier.padding(pad).fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+        ) {
             item {
-                val urgent = docs.count { it.expiryState == ExpiryState.URGENT || it.expiryState == ExpiryState.EXPIRED }
-                Card(colors = CardDefaults.cardColors(containerColor = if (urgent > 0) Color(0xFFF9DEDC) else MaterialTheme.colorScheme.surfaceVariant),
-                    shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(when { urgent == 1 -> "1 needs attention now"; urgent > 1 -> "$urgent need attention now"; else -> "All clear" }, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text("Reminders run on-device. Add expiry dates to IDs, warranties and contracts and FolioVault watches them for you.",
-                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                Text(
+                    when { urgent == 1 -> "One needs\nattention."; urgent > 1 -> "$urgent need\nattention."; else -> "All is in\norder." },
+                    fontFamily = Serif, fontSize = 36.sp, lineHeight = 40.sp,
+                )
+                Spacer(Modifier.height(10.dp))
+                TrustLine(
+                    "Reminders run on this phone. Stamp an expiry date on IDs, warranties and contracts, and the archive watches them for you.",
+                    MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(16.dp))
+                DiamondRule()
+                Spacer(Modifier.height(6.dp))
+            }
+            if (docs.isEmpty()) item {
+                Column(Modifier.fillMaxWidth().padding(vertical = 40.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    FolioIllustration(Modifier.size(170.dp, 135.dp),
+                        dark = MaterialTheme.colorScheme.background == Archive.Night)
+                    Spacer(Modifier.height(16.dp))
+                    Text("No dated folios yet.", fontFamily = Serif, fontSize = 21.sp)
+                    TrustLine("Add an expiry date to a document\nand it will be entered in this ledger.",
+                        MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (docs.isEmpty()) item { Text("No documents with expiry dates yet.", Modifier.padding(vertical = 32.dp)) }
-            items(docs, key = { it.id }) { DocCard(it, onClick = { onDoc(it) }) }
+            items(docs, key = { it.id }) { doc ->
+                Column(Modifier.animateItem()) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onDoc(doc) }.padding(vertical = 15.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.width(76.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            val days = doc.expiryDays
+                            Text(
+                                when { days == null -> "—"; days < 0 -> "${-days}"; else -> "$days" },
+                                fontFamily = Serif, fontSize = 34.sp, lineHeight = 36.sp,
+                                color = Archive.stampColor(doc.expiryState,
+                                    MaterialTheme.colorScheme.background == Archive.Night),
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                            )
+                            Text(
+                                when { days == null -> ""; days < 0 -> "DAYS AGO"; days == 0L -> "TODAY"; days == 1L -> "DAY"; else -> "DAYS" },
+                                fontSize = 9.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Box(Modifier.width(5.dp).height(52.dp).background(Archive.spine(doc.type)))
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Eyebrow("${doc.type.label} · ${doc.folder}", color = Archive.spine(doc.type))
+                            Spacer(Modifier.height(2.dp))
+                            Text(doc.title, fontFamily = Serif, fontSize = 19.sp, lineHeight = 23.sp,
+                                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (doc.expiryDateLabel.isNotBlank()) Text(
+                                doc.expiryDateLabel, fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                            )
+                        }
+                        doc.expiryLabel?.let { ExpiryStamp(it, doc.expiryState) }
+                    }
+                    Hairline()
+                }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
         }
     }
 }
@@ -277,133 +548,231 @@ fun PaywallScreen(
             OfferUi("foliovault_pro_lifetime", "Pro Lifetime", "$49.99", "One-time payment. Yours forever."),
         )
     }
-    Scaffold(topBar = { TopAppBar(title = { Text("FolioVault Pro") },
-        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } }) }) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Eyebrow("FolioVault Pro") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+    ) { pad ->
+        LazyColumn(
+            Modifier.padding(pad).fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             item {
                 Column {
-                    Icon(Icons.Filled.WorkspacePremium, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text("Your paper, under control.", fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
-                    Text("Free keeps 10 documents with full scanning, export and encrypted backup — forever, no watermark. Pro removes the ceiling.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("The whole archive,\nwithout a ceiling.", fontFamily = Serif,
+                        fontSize = 34.sp, lineHeight = 39.sp)
+                    Spacer(Modifier.height(12.dp))
+                    TrustLine(
+                        "Free keeps 10 documents with full scanning, export and encrypted backup — forever, no watermark. Pro simply removes the ceiling. Nothing leaves this phone, either way.",
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    DiamondRule()
                 }
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column {
                     listOf(
                         "Unlimited documents, folders and tags",
                         "OCR search inside every scan",
-                        "Expiry dashboard + phone & watch reminders",
+                        "Expiry ledger, with phone & watch reminders",
                         "Sign and redact before you share",
-                        "Wear OS tile, watch-face complication and scan-later notes",
-                    ).forEach { f ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.CheckCircle, null, tint = Mint, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(10.dp)); Text(f)
+                        "Wear OS tile, complication and scan-later notes",
+                    ).forEach { feature ->
+                        Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Canvas(Modifier.size(8.dp)) {
+                                val p = androidx.compose.ui.graphics.Path().apply {
+                                    moveTo(size.width / 2, 0f); lineTo(size.width, size.height / 2)
+                                    lineTo(size.width / 2, size.height); lineTo(0f, size.height / 2); close()
+                                }
+                                drawPath(p, Archive.BrassBright)
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Text(feature, fontFamily = Serif, fontSize = 16.5.sp, lineHeight = 21.sp)
                         }
+                        Hairline()
                     }
                 }
             }
             if (isPro) item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), shape = RoundedCornerShape(18.dp)) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Verified, null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(10.dp)); Text("Pro is active on this device. Thank you!", fontWeight = FontWeight.SemiBold)
+                Surface(color = Archive.Ink, shape = RoundedCornerShape(4.dp)) {
+                    Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Verified, null, tint = Archive.BrassBright)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("Pro is active on this device.", fontFamily = Serif,
+                                fontSize = 18.sp, color = Archive.Ivory)
+                            Text("The archive is yours. Thank you.", fontSize = 13.sp, color = Archive.BrassPale)
+                        }
                     }
                 }
             } else items(shown) { offer ->
-                Card(onClick = { onBuy(offer.productId) }, shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = if (offer.productId.contains("yearly")) DeepGreen else MaterialTheme.colorScheme.surface)) {
-                    Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                val featured = offer.productId.contains("yearly")
+                Surface(
+                    onClick = { onBuy(offer.productId) }, shape = RoundedCornerShape(4.dp),
+                    color = if (featured) Archive.Ink else MaterialTheme.colorScheme.surface,
+                    border = if (featured) BorderStroke(1.5.dp, Archive.BrassBright)
+                    else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(offer.title, fontWeight = FontWeight.Bold,
-                                color = if (offer.productId.contains("yearly")) Color.White else MaterialTheme.colorScheme.onSurface)
-                            Text(offer.detail, fontSize = 12.sp,
-                                color = if (offer.productId.contains("yearly")) Color(0xFFD9EDE4) else MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (featured) Eyebrow("The considered choice", color = Archive.BrassBright)
+                            Text(offer.title, fontFamily = Serif, fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (featured) Archive.Ivory else MaterialTheme.colorScheme.onSurface)
+                            Text(offer.detail, fontSize = 12.5.sp, lineHeight = 17.sp,
+                                color = if (featured) Archive.BrassPale
+                                else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text(offer.price, fontWeight = FontWeight.Bold, fontSize = 17.sp,
-                            color = if (offer.productId.contains("yearly")) Mint else MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Text(offer.price, fontFamily = Serif, fontSize = 19.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (featured) Archive.BrassBright else Archive.Brass,
+                            style = TextStyle(fontFeatureSettings = "tnum"), textAlign = TextAlign.End)
                     }
                 }
             }
             item {
-                TextButton(onClick = onRestore, Modifier.fillMaxWidth()) { Text("Restore purchases") }
-                Text("Google Play shows the final price for your region before you confirm. Subscriptions renew automatically until cancelled in Google Play. Your documents, exports and backups are never locked, Pro or not.",
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    TextButton(onClick = onRestore) {
+                        Text("Restore purchases", color = Archive.Brass, letterSpacing = 1.sp)
+                    }
+                    Text(
+                        "Google Play shows the final price for your region before you confirm. Subscriptions renew automatically until cancelled in Google Play. Your documents, exports and backups are never locked, Pro or not.",
+                        fontSize = 11.5.sp, lineHeight = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
             }
         }
     }
 }
 
+/** The vault door: deep ink, brass dial, serif keypad. Biometric-first. */
 @Composable
 fun LockScreen(onPin: (String) -> Boolean = { false }, onBiometric: () -> Unit = {}, showBiometric: Boolean = true) {
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Box(Modifier.size(88.dp).clip(CircleShape).background(DeepGreen), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Lock, null, Modifier.size(42.dp), tint = Mint)
-        }
+    var shake by remember { mutableStateOf(0) }
+    val shakeX by animateFloatAsState(if (shake % 2 == 1) 10f else 0f, tween(70), label = "pinShake")
+    LaunchedEffect(showBiometric) { if (showBiometric) onBiometric() }
+    Column(
+        Modifier.fillMaxSize().background(Archive.Night)
+            .padding(horizontal = 28.dp).statusBarsPadding().navigationBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(30.dp))
+        Eyebrow("FolioVault", color = Archive.BrassBright)
+        Spacer(Modifier.height(18.dp))
+        VaultDial(Modifier.size(150.dp))
         Spacer(Modifier.height(20.dp))
-        Text("Vault locked", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text(if (error) "Wrong PIN. Try again." else "Enter your PIN to open FolioVault.",
-            color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("The vault is locked.", fontFamily = Serif, fontSize = 27.sp, color = Archive.NightInk)
+        Spacer(Modifier.height(6.dp))
+        TrustLine(
+            if (error) "That PIN didn't open it. Try again."
+            else "Your documents are on this phone, and nowhere else.",
+            if (error) Color(0xFFD98A7A) else Archive.NightSoft,
+        )
         Spacer(Modifier.height(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.graphicsLayer { translationX = shakeX },
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
             repeat(4) { i ->
-                Box(Modifier.size(16.dp).clip(CircleShape)
-                    .background(if (i < pin.length) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-                    .semantics { contentDescription = "PIN digit ${i + 1}" })
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-        listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("", "0", "⌫")).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-                row.forEach { key ->
-                    if (key.isEmpty()) Spacer(Modifier.size(72.dp))
-                    else FilledTonalButton(
-                        onClick = {
-                            error = false
-                            when (key) {
-                                "⌫" -> pin = pin.dropLast(1)
-                                else -> if (pin.length < 4) { pin += key; if (pin.length == 4) { if (!onPin(pin)) { error = true; pin = "" } } }
-                            }
-                        },
-                        modifier = Modifier.size(72.dp), shape = CircleShape,
-                        contentPadding = PaddingValues(0.dp),
-                    ) { Text(key, fontSize = 22.sp) }
+                Canvas(Modifier.size(13.dp).semantics { contentDescription = "PIN digit ${i + 1}" }) {
+                    val p = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(size.width / 2, 0f); lineTo(size.width, size.height / 2)
+                        lineTo(size.width / 2, size.height); lineTo(0f, size.height / 2); close()
+                    }
+                    if (i < pin.length) drawPath(p, Archive.BrassBright)
+                    else drawPath(p, Archive.NightFaint, style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
                 }
             }
         }
-        if (showBiometric) {
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = onBiometric) { Icon(Icons.Filled.Fingerprint, null); Spacer(Modifier.width(8.dp)); Text("Use biometrics") }
+        Spacer(Modifier.height(22.dp))
+        listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("", "0", "⌫")).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.padding(vertical = 5.dp)) {
+                row.forEach { key ->
+                    if (key.isEmpty()) Spacer(Modifier.size(68.dp))
+                    else Box(
+                        Modifier.size(68.dp).clip(CircleShape)
+                            .border(1.dp, Archive.BrassBright.copy(alpha = 0.45f), CircleShape)
+                            .clickable {
+                                error = false
+                                when (key) {
+                                    "⌫" -> pin = pin.dropLast(1)
+                                    else -> if (pin.length < 4) {
+                                        pin += key
+                                        if (pin.length == 4 && !onPin(pin)) { error = true; pin = ""; shake++ }
+                                    }
+                                }
+                            }
+                            .semantics { contentDescription = if (key == "⌫") "Delete digit" else "Digit $key" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(key, fontFamily = Serif, fontSize = 24.sp, color = Archive.NightInk)
+                    }
+                }
+            }
         }
+        Spacer(Modifier.height(14.dp))
+        if (showBiometric) OutlinedButton(
+            onClick = onBiometric,
+            border = BorderStroke(1.dp, Archive.BrassBright.copy(alpha = 0.7f)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Archive.BrassBright),
+            shape = RoundedCornerShape(4.dp), modifier = Modifier.height(50.dp),
+        ) {
+            Icon(Icons.Filled.Fingerprint, null)
+            Spacer(Modifier.width(9.dp)); Text("Unlock with biometrics")
+        }
+        Spacer(Modifier.height(16.dp))
     }
 }
 
 /** Fake-but-clearly-fictional document page used in previews/screenshots. */
 @Composable
 fun DemoPage(title: String, lines: List<String>, modifier: Modifier = Modifier) {
-    Card(modifier, shape = RoundedCornerShape(10.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(3.dp)) {
-        Column(Modifier.padding(20.dp)) {
-            Text(title, color = Color(0xFF17211C), fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Spacer(Modifier.height(6.dp))
-            Box(Modifier.fillMaxWidth().height(3.dp).background(Mint))
-            Spacer(Modifier.height(14.dp))
-            lines.forEach { line ->
-                Text(line, color = Color(0xFF3A453F), fontSize = 13.sp, modifier = Modifier.padding(vertical = 3.dp))
-            }
-            Spacer(Modifier.height(10.dp))
-            Canvas(Modifier.fillMaxWidth().height(46.dp)) {
-                val barW = size.width / 42f
-                var x = 0f; var i = 0
-                while (x < size.width) {
-                    if (i % 3 != 0) drawRect(Color(0xFF17211C), Offset(x, 0f), androidx.compose.ui.geometry.Size(barW * 0.7f, size.height))
-                    x += barW; i++
+    Box(modifier.padding(end = 3.dp, bottom = 3.dp)) {
+        Box(Modifier.matchParentSize().offset(x = 3.dp, y = 3.dp)
+            .background(Archive.SheetEdge, RoundedCornerShape(3.dp)))
+        Surface(
+            color = Color(0xFFFFFCF4), shape = RoundedCornerShape(3.dp),
+            border = BorderStroke(1.dp, Archive.Hairline), modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(22.dp)) {
+                Eyebrow("Receipt · Receipts")
+                Spacer(Modifier.height(6.dp))
+                Text(title, color = Archive.Ink, fontFamily = Serif,
+                    fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
+                Spacer(Modifier.height(10.dp))
+                DiamondRule()
+                Spacer(Modifier.height(14.dp))
+                lines.forEach { line ->
+                    Text(line, color = Archive.InkSoft, fontFamily = Serif, fontSize = 14.sp,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        modifier = Modifier.padding(vertical = 3.5.dp))
                 }
+                Spacer(Modifier.height(12.dp))
+                Canvas(Modifier.fillMaxWidth().height(42.dp)) {
+                    val barW = size.width / 42f
+                    var x = 0f; var i = 0
+                    while (x < size.width) {
+                        if (i % 3 != 0) drawRect(Archive.Ink, Offset(x, 0f),
+                            androidx.compose.ui.geometry.Size(barW * 0.7f, size.height))
+                        x += barW; i++
+                    }
+                }
+                Text("DEMO DOCUMENT — FICTIONAL", fontSize = 9.5.sp, letterSpacing = 1.6.sp,
+                    color = Archive.InkFaint, modifier = Modifier.padding(top = 8.dp))
             }
-            Text("DEMO DOCUMENT — FICTIONAL", fontSize = 10.sp, color = Color(0xFF8A958E), modifier = Modifier.padding(top = 6.dp))
         }
     }
 }
@@ -412,57 +781,137 @@ fun DemoPage(title: String, lines: List<String>, modifier: Modifier = Modifier) 
 @Composable
 fun DetailPreviewScreen(doc: UiDoc, onBack: () -> Unit = {}) {
     Scaffold(
-        topBar = { TopAppBar(title = { Text(doc.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
-            actions = { IconButton(onClick = {}) { Icon(Icons.Filled.Share, "Share PDF") } }) },
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Eyebrow("${doc.type.label} · ${doc.folder}") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
+                actions = { IconButton(onClick = {}) { Icon(Icons.Filled.Share, "Share PDF") } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
     ) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(
+            Modifier.padding(pad).fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    listOf("Share PDF", "Print", "Sign", "Redact", "OCR text", "Add pages").forEach { label ->
-                        AssistChip(onClick = {}, label = { Text(label) })
+                Column {
+                    Text(doc.title, fontFamily = Serif, fontSize = 30.sp, lineHeight = 34.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${doc.pageCount} page${if (doc.pageCount == 1) "" else "s"}",
+                            fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = TextStyle(fontFeatureSettings = "tnum"))
+                        doc.total?.let {
+                            Text("  ·  ", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(it, fontFamily = Serif, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                style = TextStyle(fontFeatureSettings = "tnum"))
+                        }
                     }
+                    Spacer(Modifier.height(12.dp))
+                    DiamondRule()
+                }
+            }
+            item { FolioToolbar() }
+            item {
+                Column {
+                    Eyebrow("Page 1 of ${doc.pageCount}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                    DemoPage("Corner Grocery — Receipt", listOf(
+                        "123 Demo Street", "Dec 20, 2026 · 6:42 PM", "", "Milk 1 gal        $4.50",
+                        "Sourdough loaf    $6.25", "Eggs 12 ct        $5.99", "", "Subtotal         $16.74",
+                        "Tax               $1.34", "TOTAL            $18.08",
+                    ), Modifier.fillMaxWidth().aspectRatio(0.80f))
                 }
             }
             item {
-                DemoPage("Corner Grocery — Receipt", listOf(
-                    "123 Demo Street", "Dec 20, 2026 · 6:42 PM", "", "Milk 1 gal        $4.50",
-                    "Sourdough loaf    $6.25", "Eggs 12 ct        $5.99", "", "Subtotal         $16.74",
-                    "Tax               $1.34", "TOTAL            $18.08",
-                ), Modifier.fillMaxWidth().aspectRatio(0.78f))
-            }
-            item {
-                Card(shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Details", fontWeight = FontWeight.Bold)
-                        Text("Type: ${doc.type.label} · Folder: ${doc.folder}")
-                        doc.total?.let { Text("Total found by OCR: $it") }
-                        doc.expiryLabel?.let { ExpiryChip(it, doc.expiryState) }
-                        Text("OCR: “${doc.snippet}”", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                Column {
+                    Eyebrow("From the page", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.height(IntrinsicSize.Min)) {
+                        Box(Modifier.width(2.5.dp).fillMaxHeight().background(Archive.BrassBright))
+                        Spacer(Modifier.width(12.dp))
+                        Text("“${doc.snippet}”", fontFamily = Serif, fontStyle = FontStyle.Italic,
+                            fontSize = 15.5.sp, lineHeight = 22.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    doc.expiryLabel?.let {
+                        Spacer(Modifier.height(14.dp))
+                        ExpiryStamp(it, doc.expiryState)
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(10.dp)) }
+        }
+    }
+}
+
+/** Refined folio toolbar: icon over small-caps label, divided by hairlines. */
+@Composable
+fun FolioToolbar(actions: List<Triple<ImageVector, String, () -> Unit>> = previewActions()) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(4.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).height(IntrinsicSize.Min),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            actions.forEachIndexed { i, (icon, label, onClick) ->
+                if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight(0.55f)
+                    .background(MaterialTheme.colorScheme.outlineVariant))
+                Column(
+                    Modifier.widthIn(min = 74.dp).heightIn(min = 58.dp).clickable(onClick = onClick)
+                        .padding(horizontal = 10.dp, vertical = 9.dp)
+                        .semantics { contentDescription = label },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(icon, null, tint = Archive.Brass, modifier = Modifier.size(21.dp))
+                    Spacer(Modifier.height(4.dp))
+                    Text(label.uppercase(), fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.1.sp, maxLines = 1)
                 }
             }
         }
     }
 }
 
+private fun previewActions(): List<Triple<ImageVector, String, () -> Unit>> = listOf(
+    Triple(Icons.Filled.Share, "Share PDF") {},
+    Triple(Icons.Filled.Print, "Print") {},
+    Triple(Icons.Filled.Draw, "Sign") {},
+    Triple(Icons.Filled.VisibilityOff, "Redact") {},
+    Triple(Icons.Filled.TextFields, "OCR text") {},
+    Triple(Icons.Filled.DocumentScanner, "Add pages") {},
+)
+
 @Composable
 fun WatchPreviewScreen() {
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.size(300.dp).clip(CircleShape).background(Color(0xFF101613)).padding(36.dp),
+            Modifier.size(300.dp).clip(CircleShape).background(Archive.Night).padding(38.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
-            Icon(Icons.Filled.DocumentScanner, null, tint = Mint, modifier = Modifier.size(30.dp))
-            Text("FolioVault", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Spacer(Modifier.height(8.dp))
-            Text("Driver license", color = Color.White, fontSize = 14.sp)
-            Text("Expires in 12 days", color = Color(0xFFFFC24B), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            Text("Washer warranty\nExpires in 26 days", color = Color(0xFFB9C6BE), fontSize = 12.sp)
+            Eyebrow("FolioVault", color = Archive.BrassBright)
             Spacer(Modifier.height(12.dp))
-            Surface(color = DeepGreen, shape = RoundedCornerShape(50)) {
-                Text("＋ Scan later", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("Driver license", fontFamily = Serif, color = Archive.NightInk, fontSize = 19.sp,
+                textAlign = TextAlign.Center)
+            Spacer(Modifier.height(5.dp))
+            ExpiryStamp("Expires in 12 days", ExpiryState.SOON)
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.width(44.dp).height(1.dp).background(Archive.NightHairline))
+            Spacer(Modifier.height(12.dp))
+            Text("Washer warranty", fontFamily = Serif, color = Archive.NightSoft, fontSize = 14.sp)
+            Text("EXPIRES IN 26 DAYS", color = Archive.BrassBright, fontSize = 10.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp,
+                style = TextStyle(fontFeatureSettings = "tnum"))
+            Spacer(Modifier.height(16.dp))
+            Surface(color = Archive.BrassBright, shape = RoundedCornerShape(50)) {
+                Text("＋ SCAN LATER", Modifier.padding(horizontal = 17.dp, vertical = 9.dp),
+                    color = Archive.Ink, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             }
         }
     }

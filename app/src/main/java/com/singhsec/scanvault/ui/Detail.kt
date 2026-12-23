@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.BorderStroke
 import androidx.core.content.FileProvider
 import com.singhsec.scanvault.core.*
 import com.singhsec.scanvault.data.*
@@ -107,62 +108,105 @@ fun DetailScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(doc.title, maxLines = 1) },
+                title = { Eyebrow("${DocType.from(doc.type).label} · ${doc.folder}", color = Archive.spine(DocType.from(doc.type))) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
                 actions = {
                     IconButton(onClick = { scope.launch { repo.updateDocument(doc.copy(favorite = !doc.favorite)) } }) {
-                        Icon(if (doc.favorite) Icons.Filled.Star else Icons.Filled.StarBorder, "Favorite")
+                        Icon(if (doc.favorite) Icons.Filled.Star else Icons.Filled.StarBorder, "Favorite",
+                            tint = if (doc.favorite) Archive.BrassBright else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { showEdit = true }) { Icon(Icons.Filled.Edit, "Edit details") }
                     IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete document") }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    AssistChip(onClick = { if (pages.isEmpty()) toast("Add pages first — there is nothing to export yet.") else { exportAction = "share"; showExport = true } }, label = { Text("Share PDF") },
-                        leadingIcon = { Icon(Icons.Filled.Share, null, Modifier.size(16.dp)) })
-                    AssistChip(onClick = { if (pages.isEmpty()) toast("Add pages first — there is nothing to export yet.") else { exportAction = "save"; showExport = true } }, label = { Text("Save PDF") },
-                        leadingIcon = { Icon(Icons.Filled.Save, null, Modifier.size(16.dp)) })
-                    AssistChip(onClick = { if (pages.isEmpty()) toast("Add pages first — there is nothing to print yet.") else printPdf() }, label = { Text("Print") },
-                        leadingIcon = { Icon(Icons.Filled.Print, null, Modifier.size(16.dp)) })
-                    AssistChip(onClick = { when { pages.isEmpty() -> toast("Add pages first, then sign."); isPro -> showSign = true; else -> onPaywall() } }, label = { Text("Sign") },
-                        leadingIcon = { Icon(Icons.Filled.Draw, null, Modifier.size(16.dp)) })
-                    AssistChip(onClick = { showOcr = true }, label = { Text("OCR text") },
-                        leadingIcon = { Icon(Icons.Filled.TextFields, null, Modifier.size(16.dp)) })
-                    AssistChip(onClick = onAddPages, label = { Text("Scan pages") },
-                        leadingIcon = { Icon(Icons.Filled.DocumentScanner, null, Modifier.size(16.dp)) })
-                    AssistChip(onClick = onImportPages, label = { Text("Import pages") },
-                        leadingIcon = { Icon(Icons.Filled.FileUpload, null, Modifier.size(16.dp)) })
-                    AssistChip(onClick = { showMerge = true }, label = { Text("Merge…") },
-                        leadingIcon = { Icon(Icons.Filled.MergeType, null, Modifier.size(16.dp)) })
+                Column {
+                    Text(doc.title, fontFamily = Serif, fontSize = 30.sp, lineHeight = 34.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${pages.size} page${if (pages.size == 1) "" else "s"}",
+                            fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        doc.total?.let {
+                            Text("  ·  ", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(it, fontFamily = Serif, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        doc.docDate?.let {
+                            Text("  ·  " + LocalDate.ofEpochDay(it).format(DateTimeFormatter.ofPattern("MMM d, yyyy")),
+                                fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    doc.expiryDate?.let {
+                        Spacer(Modifier.height(10.dp))
+                        ExpiryStamp(Expiry.label(LocalDate.ofEpochDay(it)), Expiry.state(LocalDate.ofEpochDay(it)))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    DiamondRule()
                 }
             }
             item {
-                Card(shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("${DocType.from(doc.type).label} · ${doc.folder} · ${pages.size} page${if (pages.size == 1) "" else "s"}", fontWeight = FontWeight.SemiBold)
-                        doc.total?.let { Text("Total: $it") }
-                        doc.docDate?.let { Text("Date: ${LocalDate.ofEpochDay(it).format(DateTimeFormatter.ofPattern("MMM d, yyyy"))}") }
-                        doc.expiryDate?.let { ExpiryChip(Expiry.label(LocalDate.ofEpochDay(it)), Expiry.state(LocalDate.ofEpochDay(it))) }
-                        if (doc.tags.isNotBlank()) Text("Tags: ${doc.tags}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (doc.notes.isNotBlank()) Text(doc.notes, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (doc.signaturePage >= 0) Text("Signature stamps on page ${doc.signaturePage + 1} at export.", color = MaterialTheme.colorScheme.primary)
+                FolioToolbar(listOf(
+                    Triple(Icons.Filled.Share, "Share PDF") { if (pages.isEmpty()) toast("Add pages first — there is nothing to export yet.") else { exportAction = "share"; showExport = true } },
+                    Triple(Icons.Filled.Save, "Save PDF") { if (pages.isEmpty()) toast("Add pages first — there is nothing to export yet.") else { exportAction = "save"; showExport = true } },
+                    Triple(Icons.Filled.Print, "Print") { if (pages.isEmpty()) toast("Add pages first — there is nothing to print yet.") else printPdf() },
+                    Triple(Icons.Filled.Draw, "Sign") { when { pages.isEmpty() -> toast("Add pages first, then sign."); isPro -> showSign = true; else -> onPaywall() } },
+                    Triple(Icons.Filled.TextFields, "OCR text") { showOcr = true },
+                    Triple(Icons.Filled.DocumentScanner, "Scan pages") { onAddPages() },
+                    Triple(Icons.Filled.FileUpload, "Import") { onImportPages() },
+                    Triple(Icons.Filled.MergeType, "Merge") { showMerge = true },
+                ))
+            }
+            item {
+                Column {
+                    Eyebrow("In the ledger", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(6.dp))
+                    LedgerRow("Type", DocType.from(doc.type).label)
+                    LedgerRow("Folder", doc.folder)
+                    doc.total?.let { LedgerRow("Total found by OCR", it) }
+                    doc.docDate?.let { LedgerRow("Document date", LocalDate.ofEpochDay(it).format(DateTimeFormatter.ofPattern("MMM d, yyyy"))) }
+                    doc.expiryDate?.let { LedgerRow("Renewal", LocalDate.ofEpochDay(it).format(DateTimeFormatter.ofPattern("MMM d, yyyy"))) }
+                    if (doc.tags.isNotBlank()) LedgerRow("Tags", doc.tags)
+                    if (doc.signaturePage >= 0) LedgerRow("Signature", "Stamps on page ${doc.signaturePage + 1} at export")
+                    if (doc.notes.isNotBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(Modifier.height(IntrinsicSize.Min)) {
+                            Box(Modifier.width(2.5.dp).fillMaxHeight().background(Archive.BrassBright))
+                            Spacer(Modifier.width(12.dp))
+                            Text(doc.notes, fontFamily = Serif, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                                fontSize = 15.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
             if (pages.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("No pages yet — this is a note.", fontWeight = FontWeight.SemiBold)
-                    Text("Scan or import pages to fill it.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FolioIllustration(Modifier.size(170.dp, 135.dp), dark = MaterialTheme.colorScheme.background == Archive.Night)
+                    Spacer(Modifier.height(16.dp))
+                    Text("No pages yet — this folio is a note.", fontFamily = Serif, fontSize = 20.sp)
+                    TrustLine("Scan or import pages to fill it.", MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             itemsIndexed(pages, key = { _, p -> p.id }) { index, page ->
-                Card(shape = RoundedCornerShape(16.dp)) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Eyebrow("Page ${index + 1} of ${pages.size}", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f))
+                        if (page.redactions.isNotBlank()) Eyebrow("Redacted", color = Archive.Oxblood)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth().padding(end = 3.dp, bottom = 3.dp)) {
+                        Box(Modifier.matchParentSize().offset(x = 3.dp, y = 3.dp)
+                            .background(if (MaterialTheme.colorScheme.background == Archive.Night) Archive.NightEdge else Archive.SheetEdge,
+                                RoundedCornerShape(3.dp)))
+                        Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(3.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
                         var bmp by remember(page.id, page.rotation, page.filter) { mutableStateOf<android.graphics.Bitmap?>(null) }
                         LaunchedEffect(page.id, page.rotation, page.filter) {
@@ -180,7 +224,7 @@ fun DetailScreen(
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Page ${index + 1}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Eyebrow("Arrange", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                             IconButton(onClick = {
                                 if (index > 0) scope.launch { repo.reorderPages(doc.id, PageOps.move(pages, index, index - 1)) }
                             }, enabled = index > 0) { Icon(Icons.Filled.ArrowUpward, "Move page up") }
@@ -218,8 +262,19 @@ fun DetailScreen(
                                 Icon(Icons.Filled.DeleteOutline, "Delete page")
                             }
                         }
-                        if (page.ocrText.isNotBlank()) Text(page.ocrText.replace("\n", " ").take(140) + "…",
-                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                        if (page.ocrText.isNotBlank()) {
+                            Spacer(Modifier.height(10.dp))
+                            Row(Modifier.height(IntrinsicSize.Min)) {
+                                Box(Modifier.width(2.5.dp).fillMaxHeight().background(Archive.BrassBright))
+                                Spacer(Modifier.width(12.dp))
+                                Text("“" + page.ocrText.replace("\n", " ").take(140) + "…”",
+                                    fontFamily = Serif, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                                    fontSize = 13.5.sp, lineHeight = 19.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                            }
+                        }
+                    }
+                        }
                     }
                 }
             }
@@ -428,5 +483,17 @@ fun EditDocDialog(doc: DocumentEntity, onDismiss: () -> Unit, onSave: (DocumentE
             },
             dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } },
         ) { DatePicker(state) }
+    }
+}
+
+@Composable
+private fun LedgerRow(label: String, value: String) {
+    Column {
+        Row(Modifier.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Text(value, fontFamily = Serif, fontSize = 16.sp)
+        }
+        Hairline()
     }
 }

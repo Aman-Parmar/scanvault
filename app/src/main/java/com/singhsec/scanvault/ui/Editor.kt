@@ -33,8 +33,8 @@ fun SignaturePad(onSave: (List<List<Offset>>) -> Unit, onCancel: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         Canvas(
-            Modifier.fillMaxWidth().height(220.dp).background(Color.White, RoundedCornerShape(14.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
+            Modifier.fillMaxWidth().height(220.dp).background(Color(0xFFFFFCF4), RoundedCornerShape(3.dp))
+                .border(1.dp, Archive.Hairline, RoundedCornerShape(3.dp))
                 .onSizeChanged { size = it }
                 .pointerInput(Unit) {
                     detectDragGestures(
@@ -44,9 +44,9 @@ fun SignaturePad(onSave: (List<List<Offset>>) -> Unit, onCancel: () -> Unit) {
                     )
                 },
         ) {
-            drawLine(Color(0xFFD9EDE4), Offset(24f, size.height - 44f), Offset(size.width - 24f, size.height - 44f), 2f)
+            drawLine(Archive.BrassPale, Offset(24f, size.height - 44f), Offset(size.width - 24f, size.height - 44f), 2f)
             (strokes + listOf(current)).forEach { stroke ->
-                for (i in 1 until stroke.size) drawLine(Color(0xFF17211C), stroke[i - 1], stroke[i], 5f, StrokeCap.Round)
+                for (i in 1 until stroke.size) drawLine(Archive.Ink, stroke[i - 1], stroke[i], 5f, StrokeCap.Round)
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -69,7 +69,7 @@ fun renderSignature(strokes: List<List<Offset>>, width: Int = 900, height: Int =
     val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(bmp)
     val paint = android.graphics.Paint().apply {
-        color = android.graphics.Color.rgb(23, 33, 28); strokeWidth = 7f
+        color = android.graphics.Color.rgb(29, 26, 20); strokeWidth = 7f
         style = android.graphics.Paint.Style.STROKE; strokeCap = android.graphics.Paint.Cap.ROUND
         isAntiAlias = true
     }
@@ -95,7 +95,7 @@ fun RedactEditor(bitmap: Bitmap?, initial: List<RedactRect>, onSave: (List<Redac
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         Box(
-            Modifier.fillMaxWidth().aspectRatio(bitmap?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 0.78f).background(Color.White, RoundedCornerShape(12.dp))
+            Modifier.fillMaxWidth().aspectRatio(bitmap?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 0.78f).background(Color(0xFFFFFCF4), RoundedCornerShape(3.dp))
                 .onSizeChanged { boxSize = it }
                 .pointerInput(Unit) {
                     detectDragGestures(
@@ -121,7 +121,7 @@ fun RedactEditor(bitmap: Bitmap?, initial: List<RedactRect>, onSave: (List<Redac
                     drawRect(Color.Black.copy(alpha = 0.75f),
                         Offset(minOf(s.x, e.x), minOf(s.y, e.y)),
                         Size(kotlin.math.abs(e.x - s.x), kotlin.math.abs(e.y - s.y)))
-                    drawRect(Mint, Offset(minOf(s.x, e.x), minOf(s.y, e.y)),
+                    drawRect(Archive.BrassBright, Offset(minOf(s.x, e.x), minOf(s.y, e.y)),
                         Size(kotlin.math.abs(e.x - s.x), kotlin.math.abs(e.y - s.y)), style = Stroke(3f))
                 }
             }

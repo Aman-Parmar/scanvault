@@ -67,6 +67,10 @@ fun DocumentEntity.toUi(pageCount: Int, snippet: String = ""): UiDoc = UiDoc(
     expiryState = Expiry.state(expiryDate?.let(LocalDate::ofEpochDay)),
     total = total, pageCount = pageCount, snippet = snippet,
     dateLabel = docDate?.let { LocalDate.ofEpochDay(it).format(DateTimeFormatter.ofPattern("MMM d, yyyy")) } ?: "",
+    expiryDays = Expiry.daysUntil(expiryDate?.let(LocalDate::ofEpochDay)),
+    expiryDateLabel = expiryDate?.let {
+        "Renewal " + LocalDate.ofEpochDay(it).format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
+    } ?: "",
 )
 
 @Composable
@@ -287,10 +291,14 @@ fun FolioApp(activity: FragmentActivity) {
                 }
             }
             busy?.let { msg ->
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.85f)),
+                Box(Modifier.fillMaxSize().background(Archive.Night.copy(alpha = 0.92f)),
                     contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(); Spacer(Modifier.height(14.dp)); Text(msg, fontWeight = FontWeight.SemiBold)
+                        VaultDial(Modifier.size(96.dp))
+                        Spacer(Modifier.height(20.dp))
+                        CircularProgressIndicator(color = Archive.BrassBright)
+                        Spacer(Modifier.height(16.dp))
+                        Text(msg, fontFamily = Serif, fontSize = 19.sp, color = Archive.NightInk)
                     }
                 }
             }

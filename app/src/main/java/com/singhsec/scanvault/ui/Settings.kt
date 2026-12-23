@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -71,12 +72,24 @@ fun SettingsScreen(
         }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Settings") },
-        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } }) }) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Scaffold(containerColor = MaterialTheme.colorScheme.background,
+        topBar = { TopAppBar(title = { Eyebrow("Settings") },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)) }) { pad ->
+        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            item {
+                Column {
+                    Text("The archive,
+kept your way.", fontFamily = Serif, fontSize = 32.sp, lineHeight = 36.sp)
+                    Spacer(Modifier.height(8.dp))
+                    TrustLine("Everything here lives on this phone.", MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(14.dp))
+                    DiamondRule()
+                }
+            }
             item { SectionTitle("Plan") }
             item {
-                ListItem(
+                ListItem(colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     headlineContent = { Text(if (isPro) "FolioVault Pro active" else "Free plan") },
                     supportingContent = { Text(if (isPro) "Unlimited documents, OCR search, expiry watch, sign & redact, watch."
                         else "10 documents, full scanning, export and encrypted backup. Pro unlocks the rest.") },
@@ -95,7 +108,7 @@ fun SettingsScreen(
             }
             item { SectionTitle("Vault lock") }
             item {
-                ListItem(
+                ListItem(colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     headlineContent = { Text(if (settings.lockEnabled) "PIN lock on" else "Set a PIN lock") },
                     supportingContent = { Text("Biometrics can unlock too. PIN is stored only as a salted hash on this phone.") },
                     leadingContent = { Icon(Icons.Filled.Lock, null) },
@@ -117,7 +130,7 @@ fun SettingsScreen(
                 }
             }
             item {
-                ListItem(
+                ListItem(colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     headlineContent = { Text("Block screenshots & recents preview") },
                     supportingContent = { Text("FLAG_SECURE: hides document content from screenshots and the app switcher.") },
                     leadingContent = { Icon(Icons.Filled.VisibilityOff, null) },
@@ -128,7 +141,7 @@ fun SettingsScreen(
             }
             item { SectionTitle("Expiry reminders") }
             item {
-                ListItem(
+                ListItem(colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     headlineContent = { Text("Remind me before documents expire") },
                     supportingContent = { Text("Checked daily on-device. Best-effort — Android may delay background work.") },
                     leadingContent = { Icon(Icons.Filled.Notifications, null) },
@@ -154,7 +167,7 @@ fun SettingsScreen(
             }
             item { SectionTitle("Backup") }
             item {
-                ListItem(
+                ListItem(colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     headlineContent = { Text("Export encrypted backup") },
                     supportingContent = { Text("Password-encrypted file (AES-256-GCM) you save wherever you like. Always free — your data is yours.") },
                     leadingContent = { Icon(Icons.Filled.Backup, null) },
@@ -162,7 +175,7 @@ fun SettingsScreen(
                 )
             }
             item {
-                ListItem(
+                ListItem(colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     headlineContent = { Text("Import backup") },
                     supportingContent = { Text("Restores as new documents — never overwrites. Always free: your data is yours.") },
                     leadingContent = { Icon(Icons.Filled.Restore, null) },
@@ -171,7 +184,7 @@ fun SettingsScreen(
             }
             item { SectionTitle("Storage") }
             item {
-                ListItem(
+                ListItem(colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     headlineContent = { Text("Documents on this phone: ${formatBytes(storage)}") },
                     supportingContent = { Text("Stored in app-private storage. Not backed up to any cloud by FolioVault.") },
                     leadingContent = { Icon(Icons.Filled.Storage, null) },
@@ -288,8 +301,11 @@ fun SettingsScreen(
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(text, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
+    Column(Modifier.padding(top = 20.dp, bottom = 6.dp)) {
+        Eyebrow(text)
+        Spacer(Modifier.height(7.dp))
+        Hairline()
+    }
 }
 
 private fun formatBytes(bytes: Long): String = when {

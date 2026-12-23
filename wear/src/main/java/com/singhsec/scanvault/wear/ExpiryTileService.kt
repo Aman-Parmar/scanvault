@@ -19,15 +19,15 @@ class ExpiryTileService : TileService() {
         val items = WearStore.load(applicationContext).take(3)
         val column = LayoutElementBuilders.Column.Builder()
             .setWidth(DimensionBuilders.expand())
-            .addContent(text("FolioVault", 17f, 0xFFFFFFFF.toInt(), bold = true))
+            .addContent(text("FOLIOVAULT · EXPIRY", 12f, 0xFFC49A44.toInt(), bold = true))
             .addContent(spacer(6f))
         if (items.isEmpty()) {
-            column.addContent(text("No expiries synced", 13f, 0xFFB9C6BE.toInt()))
-            column.addContent(text("Open the phone app", 13f, 0xFFB9C6BE.toInt()))
+            column.addContent(text("No expiries synced", 13f, 0xFFC4B998.toInt()))
+            column.addContent(text("Open the phone app", 13f, 0xFFC4B998.toInt()))
         } else {
             for ((title, label) in items) {
-                column.addContent(text(title, 14f, 0xFFFFFFFF.toInt(), bold = true))
-                column.addContent(text(label, 12f, 0xFFFFC24B.toInt()))
+                column.addContent(text(title, 15f, 0xFFEFE7D3.toInt(), bold = true))
+                column.addContent(text(label.uppercase(), 11f, 0xFFC49A44.toInt(), bold = true))
                 column.addContent(spacer(4f))
             }
         }
@@ -38,7 +38,7 @@ class ExpiryTileService : TileService() {
                 ModifiersBuilders.Modifiers.Builder()
                     .setBackground(
                         ModifiersBuilders.Background.Builder()
-                            .setColor(ColorBuilders.argb(0xFF0E3B2E.toInt()))
+                            .setColor(ColorBuilders.argb(0xFF14120E.toInt()))
                             .build()
                     )
                     .setClickable(
