@@ -26,7 +26,7 @@ class ExpiryTileService : TileService() {
             column.addContent(text("Open the phone app", 13f, 0xFFC4B998.toInt()))
         } else {
             for ((title, label) in items) {
-                column.addContent(text(title, 14f, 0xFFEFE7D3.toInt(), bold = true, maxLines = 2))
+                column.addContent(text(title, 13f, 0xFFEFE7D3.toInt(), bold = true))
                 column.addContent(text(label.uppercase(), 11f, 0xFFC49A44.toInt(), bold = true))
                 column.addContent(spacer(4f))
             }

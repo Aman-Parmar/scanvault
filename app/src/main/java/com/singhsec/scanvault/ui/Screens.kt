@@ -1157,8 +1157,8 @@ fun SignSharePreviewScreen(onBack: () -> Unit = {}) {
                     "Signed below on Dec 23, 2026.",
                 ), Modifier.fillMaxSize(), eyebrow = "Contract · Home")
                 Canvas(
-                    Modifier.fillMaxWidth(0.52f).height(64.dp)
-                        .align(Alignment.BottomStart).offset(x = 40.dp, y = (-104).dp),
+                    Modifier.fillMaxWidth(0.52f).height(48.dp)
+                        .align(Alignment.BottomStart).offset(x = 40.dp, y = (-66).dp),
                 ) {
                     val ink = Color(0xFF27355C)
                     val sig = androidx.compose.ui.graphics.Path().apply {
@@ -1201,27 +1201,27 @@ fun SignSharePreviewScreen(onBack: () -> Unit = {}) {
 @Composable
 fun WearExpiryPreviewScreen() {
     Column(
-        Modifier.fillMaxSize().background(Archive.Night).padding(horizontal = 20.dp, vertical = 14.dp),
+        Modifier.fillMaxSize().background(Archive.Night).padding(horizontal = 20.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Eyebrow("FolioVault", color = Archive.BrassBright)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text("Driver license", fontFamily = Serif, color = Archive.NightInk, fontSize = 17.sp, maxLines = 1,
             textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         ExpiryStamp("Expires in 12 days", ExpiryState.SOON)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(7.dp))
         Box(Modifier.width(48.dp).height(1.dp).background(Archive.NightHairline))
-        Spacer(Modifier.height(9.dp))
+        Spacer(Modifier.height(7.dp))
         Text("Washer warranty", fontFamily = Serif, color = Archive.NightSoft, fontSize = 13.5.sp, maxLines = 1)
         Text("EXPIRES IN 26 DAYS", color = Archive.BrassBright, fontSize = 11.sp,
             fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp,
             style = TextStyle(fontFeatureSettings = "tnum"))
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(9.dp))
         Surface(color = Archive.BrassBright, shape = RoundedCornerShape(50)) {
             Text("＋ SCAN LATER", Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                color = Archive.Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                color = Archive.Ink, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, maxLines = 1)
         }
     }
 }
@@ -1230,7 +1230,7 @@ fun WearExpiryPreviewScreen() {
 @Composable
 fun WearTilePreviewScreen() {
     Column(
-        Modifier.fillMaxSize().background(Archive.Night).padding(horizontal = 20.dp, vertical = 14.dp),
+        Modifier.fillMaxSize().background(Archive.Night).padding(horizontal = 20.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.Center,
     ) {
         Text("FOLIOVAULT · EXPIRY", color = Archive.BrassBright, fontSize = 11.sp, maxLines = 1,
@@ -1241,8 +1241,8 @@ fun WearTilePreviewScreen() {
             "Driver license" to "EXPIRES IN 12 DAYS",
             "Washer warranty" to "EXPIRES IN 26 DAYS",
         ).forEach { (title, label) ->
-            Text(title, fontFamily = Serif, color = Archive.NightInk, fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, fontFamily = Serif, color = Archive.NightInk, fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(label, color = Archive.BrassBright, fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp,
                 style = TextStyle(fontFeatureSettings = "tnum"))
