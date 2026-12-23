@@ -941,9 +941,9 @@ fun RedactPreviewScreen(onBack: () -> Unit = {}) {
                     "Address         123 Demo Street", "", "Class D · Expires Jan 4, 2027",
                 ), Modifier.fillMaxSize(), eyebrow = "ID · IDs")
                 // Redaction boxes burned into the export, original untouched
-                Box(Modifier.fillMaxWidth(0.62f).height(26.dp).offset(x = 44.dp, y = 190.dp)
+                Box(Modifier.fillMaxWidth(0.62f).height(26.dp).offset(x = 44.dp, y = 183.dp)
                     .background(Color.Black))
-                Box(Modifier.fillMaxWidth(0.78f).height(26.dp).offset(x = 44.dp, y = 216.dp)
+                Box(Modifier.fillMaxWidth(0.78f).height(26.dp).offset(x = 44.dp, y = 211.dp)
                     .background(Color.Black))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
