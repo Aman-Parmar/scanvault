@@ -26,7 +26,7 @@ class ExpiryTileService : TileService() {
             column.addContent(text("Open the phone app", 13f, 0xFFC4B998.toInt()))
         } else {
             for ((title, label) in items) {
-                column.addContent(text(title, 15f, 0xFFEFE7D3.toInt(), bold = true))
+                column.addContent(text(title, 14f, 0xFFEFE7D3.toInt(), bold = true, maxLines = 2))
                 column.addContent(text(label.uppercase(), 11f, 0xFFC49A44.toInt(), bold = true))
                 column.addContent(spacer(4f))
             }
@@ -73,7 +73,7 @@ class ExpiryTileService : TileService() {
     override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> =
         Futures.immediateFuture(ResourceBuilders.Resources.Builder().setVersion("1").build())
 
-    private fun text(value: String, sizeSp: Float, color: Int, bold: Boolean = false): LayoutElementBuilders.Text =
+    private fun text(value: String, sizeSp: Float, color: Int, bold: Boolean = false, maxLines: Int = 1): LayoutElementBuilders.Text =
         LayoutElementBuilders.Text.Builder()
             .setText(value)
             .setFontStyle(
@@ -83,7 +83,7 @@ class ExpiryTileService : TileService() {
                     .apply { if (bold) setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD) }
                     .build()
             )
-            .setMaxLines(1)
+            .setMaxLines(maxLines)
             .build()
 
     private fun spacer(heightDp: Float): LayoutElementBuilders.Spacer =
