@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -38,14 +41,14 @@ val demoDocs = listOf(
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w411dp-h891dp-420dpi")
+@Config(sdk = [35], qualifiers = "w360dp-h640dp-480dpi")
 class ScreenshotTest {
     @get:Rule val composeRule = createComposeRule()
 
     private fun shot(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
         composeRule.setContent {
             FolioTheme(dark) {
-                Surface(Modifier.size(411.dp, 891.dp)) { Box(Modifier.fillMaxSize()) { content() } }
+                Surface(Modifier.size(360.dp, 640.dp)) { Box(Modifier.fillMaxSize()) { content() } }
             }
         }
         composeRule.onRoot().captureRoboImage("../docs/screenshots/$name.png")
@@ -55,10 +58,10 @@ class ScreenshotTest {
     private fun playShot(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
         composeRule.setContent {
             FolioTheme(dark) {
-                Surface(Modifier.size(411.dp, 891.dp)) { Box(Modifier.fillMaxSize()) { content() } }
+                Surface(Modifier.size(360.dp, 640.dp)) { Box(Modifier.fillMaxSize()) { content() } }
             }
         }
-        composeRule.onRoot().captureRoboImage("../docs/play/screenshots/phone/$name.png")
+        composeRule.onRoot().captureRoboImage("../docs/play/screenshots/raw/$name.png")
     }
 
     @Test fun home() = shot("01-home") {
@@ -92,42 +95,69 @@ class ScreenshotTest {
         HomeScreen(emptyList(), "", {}, listOf("Inbox"), null, {}, isPro = false, docCount = 0)
     }
 
-    // Play story: 01 promise → 02 search → 03 detail → 04 redact → 05 expiry
-    // ledger → 06 watch → 07 vault lock (privacy) → 08 Pro.
-    @Test fun play01Archive() = playShot("01-archive") {
+    // Play story (raw renders; scripts/play_assets.py finalizes):
+    // 01 scan -> 02 archive -> 03 search -> 04 redact -> 05 expiry ->
+    // 06 lock -> 07 encrypted backup -> 08 sign + PDF share.
+    // No paywall, prices or watch square in the phone set.
+    @Test fun play01Scan() = playShot("01-scan") { ScanProcessingScreen() }
+
+    @Test fun play02Archive() = playShot("02-archive") {
         HomeScreen(demoDocs, "", {}, listOf("Inbox", "Receipts", "IDs", "Home", "Health", "Tax"), null, {},
-            isPro = true, docCount = 6)
+            isPro = false, docCount = 6)
     }
 
-    @Test fun play02Search() = playShot("02-search-inside-scans") {
+    @Test fun play03Search() = playShot("03-search") {
         HomeScreen(demoDocs.filter { it.id == 3L }, "washer", {}, listOf("Home"), null, {},
             isPro = true, docCount = 6)
     }
 
-    @Test fun play03Detail() = playShot("03-document") { DetailPreviewScreen(demoDocs[0]) }
-
     @Test fun play04Redact() = playShot("04-redact") { RedactPreviewScreen() }
 
-    @Test fun play05Expiry() = playShot("05-expiry-ledger") {
+    @Test fun play05Expiry() = playShot("05-expiry") {
         ExpiryScreen(listOf(demoDocs[3], demoDocs[1], demoDocs[2]))
     }
 
-    @Test fun play06Watch() {
+    @Test fun play06Lock() = playShot("06-lock") { LockScreen() }
+
+    @Test fun play07Backup() = playShot("07-backup") { BackupTrustPreviewScreen() }
+
+    @Test fun play08SignShare() = playShot("08-sign-share") { SignSharePreviewScreen() }
+
+    @Test fun homeLargeText() {
         composeRule.setContent {
-            FolioTheme(true) { Surface(Modifier.size(411.dp, 891.dp)) { WatchPreviewScreen() } }
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
+                FolioTheme(false) {
+                    Surface(Modifier.size(360.dp, 640.dp)) {
+                        HomeScreen(demoDocs, "", {}, listOf("Inbox", "Receipts", "IDs"), null, {},
+                            isPro = false, docCount = 6)
+                    }
+                }
+            }
         }
-        composeRule.onRoot().captureRoboImage("../docs/play/screenshots/phone/06-watch.png")
+        composeRule.onRoot().captureRoboImage("../docs/screenshots/11-home-large-text.png")
     }
 
-    @Test fun play07Lock() = playShot("07-vault-lock") { LockScreen() }
+    @Test fun paywallDark() = shot("12-paywall-dark", dark = true) {
+        PaywallScreen(emptyList(), isPro = false)
+    }
 
-    @Test fun play08Pro() = playShot("08-pro") { PaywallScreen(emptyList(), isPro = false) }
+    @Test fun onboardingDark() = shot("13-onboarding-dark", dark = true) { OnboardingScreen() }
 
+    @Config(sdk = [35], qualifiers = "w192dp-h192dp-320dpi")
     @Test fun watch() {
         composeRule.setContent {
-            FolioTheme(true) { Surface(Modifier.size(411.dp, 411.dp)) { WatchPreviewScreen() } }
+            FolioTheme(true) { Surface(Modifier.size(192.dp, 192.dp)) { WearExpiryPreviewScreen() } }
         }
         composeRule.onRoot().captureRoboImage("../docs/screenshots/09-watch-expiry.png")
-        composeRule.onRoot().captureRoboImage("../docs/play/screenshots/wear/01-watch-expiry.png")
+        composeRule.onRoot().captureRoboImage("../docs/play/screenshots/raw-wear/01-watch-expiry.png")
+    }
+
+    @Config(sdk = [35], qualifiers = "w192dp-h192dp-320dpi")
+    @Test fun watchTile() {
+        composeRule.setContent {
+            FolioTheme(true) { Surface(Modifier.size(192.dp, 192.dp)) { WearTilePreviewScreen() } }
+        }
+        composeRule.onRoot().captureRoboImage("../docs/play/screenshots/raw-wear/02-watch-tile.png")
     }
 }

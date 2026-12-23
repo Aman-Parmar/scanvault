@@ -207,7 +207,13 @@ fun FolioApp(activity: FragmentActivity) {
     FolioTheme(dark) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when {
-                !settings.onboarded -> OnboardingScreen { scope.launch { settingsStore.setOnboarded() } }
+                !settings.onboarded -> OnboardingScreen(
+                    onDone = { scope.launch { settingsStore.setOnboarded() } },
+                    onScan = {
+                        scope.launch { settingsStore.setOnboarded() }
+                        pendingAddTo = -1; launchScanner()
+                    },
+                )
                 settings.lockEnabled && !unlocked -> LockScreen(
                     onPin = { pin ->
                         val ok = PinHash.verify(pin, settings.pinSalt, settings.pinHash)
@@ -280,6 +286,10 @@ fun FolioApp(activity: FragmentActivity) {
                                 LaunchedEffect(Unit) { screen = Screen.HOME }
                             } else DetailScreen(
                                 doc = doc, repo = repo, allDocs = docs, isPro = isPro,
+                                hasExpiryReminder = docs.any { it.expiryDate != null },
+                                onEnableReminders = {
+                                    scope.launch { settingsStore.setReminders(true, settings.reminderDays) }
+                                },
                                 onBack = { screen = Screen.HOME },
                                 onPaywall = { screen = Screen.PAYWALL },
                                 onAddPages = { pendingAddTo = doc.id; launchScanner() },
@@ -290,18 +300,7 @@ fun FolioApp(activity: FragmentActivity) {
                     }
                 }
             }
-            busy?.let { msg ->
-                Box(Modifier.fillMaxSize().background(Archive.Night.copy(alpha = 0.92f)),
-                    contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        VaultDial(Modifier.size(96.dp))
-                        Spacer(Modifier.height(20.dp))
-                        CircularProgressIndicator(color = Archive.BrassBright)
-                        Spacer(Modifier.height(16.dp))
-                        Text(msg, fontFamily = Serif, fontSize = 19.sp, color = Archive.NightInk)
-                    }
-                }
-            }
+            busy?.let { msg -> ScanProcessingScreen(msg) }
         }
     }
 }

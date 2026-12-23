@@ -389,58 +389,41 @@ fun HomeScreen(
     }
 }
 
+/** One screen. Skip always visible; first scan is one tap away. */
 @Composable
-fun OnboardingScreen(onDone: () -> Unit = {}) {
-    var page by remember { mutableIntStateOf(0) }
-    val pages = listOf(
-        Triple("Paper in. PDF out.", "Receipts, IDs, warranties, contracts.", 0),
-        Triple("Find it by what's inside", "Search the text in every scan. On-device.", 1),
-        Triple("Never miss an expiry", "Dated folios, watched on phone and watch.", 2),
-        Triple("Your documents,\nonly on this phone.", "No ads. No analytics. No internet permission.", 3),
-    )
-    val (title, body, motif) = pages[page]
-    val roman = listOf("I", "II", "III", "IV")
+fun OnboardingScreen(onDone: () -> Unit = {}, onScan: () -> Unit = onDone) {
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 28.dp).statusBarsPadding().navigationBarsPadding(),
+        Modifier.fillMaxSize().padding(horizontal = 28.dp).statusBarsPadding().navigationBarsPadding()
+            .verticalScroll(rememberScrollState()),
     ) {
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(22.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Eyebrow("FolioVault", modifier = Modifier.weight(1f))
-            Text("${roman[page]} / IV", fontFamily = Serif, fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = TextStyle(fontFeatureSettings = "tnum"))
-        }
-        Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.outlineVariant)) {
-            val frac by animateFloatAsState((page + 1) / pages.size.toFloat(), tween(400), label = "onboardProgress")
-            Box(Modifier.fillMaxWidth(frac).height(2.dp).background(Archive.BrassBright))
+            TextButton(onClick = onDone) {
+                Text("Skip", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Spacer(Modifier.weight(1f))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            when (motif) {
-                3 -> VaultDial(Modifier.size(196.dp))
-                2 -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    FolioIllustration(Modifier.size(210.dp, 165.dp),
-                        dark = MaterialTheme.colorScheme.background == Archive.Night)
-                    ExpiryStamp("Expires in 12 days", ExpiryState.SOON,
-                        Modifier.offset(y = (-26).dp))
-                }
-                else -> FolioIllustration(Modifier.size(230.dp, 185.dp),
-                    dark = MaterialTheme.colorScheme.background == Archive.Night)
-            }
+            VaultDial(Modifier.size(190.dp))
         }
-        Spacer(Modifier.height(30.dp))
-        Text(title, fontFamily = Serif, fontSize = 33.sp, lineHeight = 38.sp)
+        Spacer(Modifier.height(34.dp))
+        Text("Scan. Search.
+Locked.", fontFamily = Serif, fontSize = 38.sp, lineHeight = 42.sp)
         Spacer(Modifier.height(12.dp))
-        Text(body, fontSize = 16.sp, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TrustLine("No account. No cloud. Only on this phone.",
+            MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.weight(1.2f))
         Button(
-            onClick = { if (page < pages.lastIndex) page++ else onDone() },
-            Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(4.dp),
-        ) { Text(if (page < pages.lastIndex) "Continue" else "Open the archive") }
+            onClick = onScan,
+            Modifier.fillMaxWidth().height(58.dp), shape = RoundedCornerShape(4.dp),
+        ) {
+            Icon(Icons.Filled.DocumentScanner, null, tint = Archive.BrassBright)
+            Spacer(Modifier.width(10.dp)); Text("Scan your first document")
+        }
         Box(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.Center) {
-            if (page < pages.lastIndex) TextButton(onClick = onDone) {
-                Text("Skip", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = onDone) {
+                Text("Open the archive", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -542,17 +525,28 @@ fun PaywallScreen(
 ) {
     val shown = offers.ifEmpty {
         listOf(
-            OfferUi("foliovault_pro_yearly", "Pro Yearly", "$24.99/year", "7-day free trial, then yearly. Cancel anytime in Google Play."),
-            OfferUi("foliovault_pro_monthly", "Pro Monthly", "$4.99/month", "Billed monthly. Cancel anytime in Google Play."),
-            OfferUi("foliovault_pro_lifetime", "Pro Lifetime", "$49.99", "One-time payment. Yours forever."),
+            OfferUi("foliovault_pro_yearly", "Pro Yearly", "$24.99/year",
+                "7-day free trial, then yearly. Cancel anytime in Google Play.",
+                perMonth = "$2.08/month, billed yearly", hasTrial = true),
+            OfferUi("foliovault_pro_monthly", "Pro Monthly", "$4.99/month",
+                "Billed monthly. Cancel anytime in Google Play."),
+            OfferUi("foliovault_pro_lifetime", "Pro Lifetime", "$49.99",
+                "One-time payment. Yours forever."),
         )
     }
+    // Annual preselected; tapping a plan selects it, the button buys.
+    var selectedId by remember(shown) {
+        mutableStateOf(shown.firstOrNull { it.productId.contains("yearly") }?.productId
+            ?: shown.firstOrNull()?.productId ?: "")
+    }
+    val selected = shown.firstOrNull { it.productId == selectedId } ?: shown.firstOrNull()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Eyebrow("FolioVault Pro") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
+                actions = { IconButton(onClick = onBack) { Icon(Icons.Filled.Close, "Close") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -564,11 +558,12 @@ fun PaywallScreen(
         ) {
             item {
                 Column {
-                    Text("The whole archive,\nwithout a ceiling.", fontFamily = Serif,
+                    Text("The whole archive,
+without a ceiling.", fontFamily = Serif,
                         fontSize = 34.sp, lineHeight = 39.sp)
                     Spacer(Modifier.height(12.dp))
                     TrustLine(
-                        "Free keeps 10 documents, forever. Nothing leaves this phone.",
+                        "10 documents free, full scanning, no watermark. Pro removes the ceiling.",
                         MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(16.dp))
@@ -611,45 +606,121 @@ fun PaywallScreen(
                         }
                     }
                 }
-            } else items(shown) { offer ->
-                val featured = offer.productId.contains("yearly")
-                Surface(
-                    onClick = { onBuy(offer.productId) }, shape = RoundedCornerShape(4.dp),
-                    color = if (featured) Archive.Ink else MaterialTheme.colorScheme.surface,
-                    border = if (featured) BorderStroke(1.5.dp, Archive.BrassBright)
-                    else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            if (featured) Eyebrow("The considered choice", color = Archive.BrassBright)
-                            Text(offer.title, fontFamily = Serif, fontSize = 20.sp,
+            } else {
+                items(shown) { offer ->
+                    val isSelected = offer.productId == selectedId
+                    val featured = offer.productId.contains("yearly")
+                    Surface(
+                        onClick = { selectedId = offer.productId }, shape = RoundedCornerShape(4.dp),
+                        color = if (featured) Archive.Ink else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            if (isSelected) 2.dp else 1.dp,
+                            if (isSelected) Archive.BrassBright else MaterialTheme.colorScheme.outlineVariant,
+                        ),
+                        modifier = Modifier.semantics {
+                            contentDescription = "${offer.title}, ${offer.price}" +
+                                if (isSelected) ", selected" else ""
+                        },
+                    ) {
+                        Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = isSelected, onClick = { selectedId = offer.productId },
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = Archive.BrassBright,
+                                    unselectedColor = if (featured) Archive.BrassPale
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                            )
+                            Column(Modifier.weight(1f)) {
+                                if (featured) Eyebrow("The considered choice", color = Archive.BrassBright)
+                                Text(offer.title, fontFamily = Serif, fontSize = 20.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (featured) Archive.Ivory else MaterialTheme.colorScheme.onSurface)
+                                if (offer.perMonth.isNotBlank()) Text(
+                                    offer.perMonth, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                    color = if (featured) Archive.BrassBright else Archive.Brass,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                )
+                                Text(offer.detail, fontSize = 12.5.sp, lineHeight = 17.sp,
+                                    color = if (featured) Archive.BrassPale
+                                    else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Text(offer.price, fontFamily = Serif, fontSize = 19.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (featured) Archive.Ivory else MaterialTheme.colorScheme.onSurface)
-                            Text(offer.detail, fontSize = 12.5.sp, lineHeight = 17.sp,
-                                color = if (featured) Archive.BrassPale
-                                else MaterialTheme.colorScheme.onSurfaceVariant)
+                                color = if (featured) Archive.BrassBright else Archive.Brass,
+                                style = TextStyle(fontFeatureSettings = "tnum"), textAlign = TextAlign.End)
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Text(offer.price, fontFamily = Serif, fontSize = 19.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (featured) Archive.BrassBright else Archive.Brass,
-                            style = TextStyle(fontFeatureSettings = "tnum"), textAlign = TextAlign.End)
+                    }
+                }
+                if (selected?.hasTrial == true) item {
+                    Column {
+                        Eyebrow("How the trial runs", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(10.dp))
+                        listOf(
+                            "Today" to "Trial starts. Nothing charged.",
+                            "Day 7" to "${selected.price} unless you cancel in Google Play first.",
+                        ).forEach { (whenLabel, what) ->
+                            Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Canvas(Modifier.size(9.dp)) {
+                                    val p = androidx.compose.ui.graphics.Path().apply {
+                                        moveTo(size.width / 2, 0f); lineTo(size.width, size.height / 2)
+                                        lineTo(size.width / 2, size.height); lineTo(0f, size.height / 2); close()
+                                    }
+                                    drawPath(p, Archive.BrassBright)
+                                }
+                                Spacer(Modifier.width(14.dp))
+                                Text(whenLabel, fontFamily = Serif, fontWeight = FontWeight.SemiBold,
+                                    fontSize = 16.sp, modifier = Modifier.width(72.dp))
+                                Text(what, fontSize = 14.sp, lineHeight = 19.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f))
+                            }
+                        }
+                        Hairline()
+                    }
+                }
+                item {
+                    Column {
+                        Button(
+                            onClick = { selected?.let { onBuy(it.productId) } },
+                            enabled = selected != null,
+                            modifier = Modifier.fillMaxWidth().height(58.dp),
+                            shape = RoundedCornerShape(4.dp),
+                        ) {
+                            Text(
+                                when {
+                                    selected?.hasTrial == true -> "Start 7-day free trial"
+                                    selected?.productId?.contains("lifetime") == true -> "Buy lifetime"
+                                    else -> "Subscribe"
+                                },
+                                fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TextButton(onClick = onRestore) {
+                                Text("Restore purchases", color = Archive.Brass, letterSpacing = 1.sp)
+                            }
+                            TextButton(onClick = onBack) {
+                                Text("Not now", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
             }
             item {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    TextButton(onClick = onRestore) {
-                        Text("Restore purchases", color = Archive.Brass, letterSpacing = 1.sp)
-                    }
-                    Text(
-                        "Google Play shows the final price for your region before you confirm. Subscriptions renew automatically until cancelled in Google Play. Your documents, exports and backups are never locked, Pro or not.",
-                        fontSize = 11.5.sp, lineHeight = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                }
+                Text(
+                    "Google Play shows the final price for your region before you confirm. Subscriptions renew automatically until cancelled in Google Play. Your documents, exports and backups are never locked, Pro or not.",
+                    fontSize = 11.5.sp, lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(16.dp))
             }
         }
     }
@@ -888,33 +959,7 @@ private fun previewActions(): List<Triple<ImageVector, String, () -> Unit>> = li
 )
 
 @Composable
-fun WatchPreviewScreen() {
-    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.size(300.dp).clip(CircleShape).background(Archive.Night).padding(38.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-        ) {
-            Eyebrow("FolioVault", color = Archive.BrassBright)
-            Spacer(Modifier.height(12.dp))
-            Text("Driver license", fontFamily = Serif, color = Archive.NightInk, fontSize = 19.sp,
-                textAlign = TextAlign.Center)
-            Spacer(Modifier.height(5.dp))
-            ExpiryStamp("Expires in 12 days", ExpiryState.SOON)
-            Spacer(Modifier.height(14.dp))
-            Box(Modifier.width(44.dp).height(1.dp).background(Archive.NightHairline))
-            Spacer(Modifier.height(12.dp))
-            Text("Washer warranty", fontFamily = Serif, color = Archive.NightSoft, fontSize = 14.sp)
-            Text("EXPIRES IN 26 DAYS", color = Archive.BrassBright, fontSize = 10.sp,
-                fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp,
-                style = TextStyle(fontFeatureSettings = "tnum"))
-            Spacer(Modifier.height(16.dp))
-            Surface(color = Archive.BrassBright, shape = RoundedCornerShape(50)) {
-                Text("＋ SCAN LATER", Modifier.padding(horizontal = 17.dp, vertical = 9.dp),
-                    color = Archive.Ink, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-            }
-        }
-    }
-}
+fun WatchPreviewScreen() = WearExpiryPreviewScreen()
 
 /** Preview of the redact workflow on the fictional demo folio (screenshots). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -954,6 +999,255 @@ fun RedactPreviewScreen(onBack: () -> Unit = {}) {
             }
             TrustLine("Boxes burn into the export. The original stays in your vault.",
                 MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * Post-scan processing, shown while pages save and OCR runs on-device.
+ * The receipt, edge outline and scan line mirror that real state.
+ */
+@Composable
+fun ScanProcessingScreen(message: String = "Reading text on-device…") {
+    Column(
+        Modifier.fillMaxSize().background(Archive.Night)
+            .padding(horizontal = 26.dp).statusBarsPadding().navigationBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(24.dp))
+        Eyebrow("FolioVault", color = Archive.BrassBright)
+        Spacer(Modifier.height(8.dp))
+        Text("Scanning", fontFamily = Serif, fontSize = 30.sp, color = Archive.NightInk)
+        Spacer(Modifier.height(22.dp))
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth(0.78f).aspectRatio(0.72f)) {
+                DemoPage("Corner Grocery — Receipt", listOf(
+                    "123 Demo Street", "Dec 20, 2026 · 6:42 PM", "",
+                    "Milk 1 gal        $4.50", "Sourdough loaf    $6.25",
+                    "Eggs 12 ct        $5.99", "", "TOTAL            $18.08",
+                ), Modifier.fillMaxSize())
+                // Detected page edges + corner brackets + scan line
+                Canvas(Modifier.fillMaxSize()) {
+                    val inset = size.width * 0.045f
+                    val l = inset; val t = size.height * 0.035f
+                    val r = size.width - inset; val b = size.height * 0.965f
+                    val edge = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(l + size.width * 0.02f, t); lineTo(r - size.width * 0.015f, t + size.height * 0.012f)
+                        lineTo(r, b); lineTo(l, b - size.height * 0.01f); close()
+                    }
+                    drawPath(edge, Archive.BrassBright.copy(alpha = 0.25f))
+                    drawPath(edge, Archive.BrassBright,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(3.5f))
+                    val arm = size.width * 0.13f
+                    listOf(
+                        Offset(l, t) to listOf(Offset(l + arm, t), Offset(l, t + arm)),
+                        Offset(r, t) to listOf(Offset(r - arm, t), Offset(r, t + arm)),
+                        Offset(l, b) to listOf(Offset(l + arm, b), Offset(l, b - arm)),
+                        Offset(r, b) to listOf(Offset(r - arm, b), Offset(r, b - arm)),
+                    ).forEach { (corner, ends) ->
+                        ends.forEach { end -> drawLine(Archive.BrassBright, corner, end, strokeWidth = 9f) }
+                    }
+                    val y = size.height * 0.58f
+                    drawLine(Archive.BrassBright, Offset(l, y), Offset(r, y), strokeWidth = 4f)
+                    drawRect(Archive.BrassBright.copy(alpha = 0.13f),
+                        Offset(l, y), androidx.compose.ui.geometry.Size(r - l, size.height * 0.10f))
+                }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        CircularProgressIndicator(color = Archive.BrassBright, modifier = Modifier.size(30.dp))
+        Spacer(Modifier.height(14.dp))
+        Text(message, fontFamily = Serif, fontSize = 19.sp, color = Archive.NightInk,
+            textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        TrustLine("Edges found. Text read here, not in a cloud.", Archive.NightSoft)
+        Spacer(Modifier.height(26.dp))
+    }
+}
+
+/** Encrypted backup + export trust screen (mirrors Settings → Backup). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BackupTrustPreviewScreen(onBack: () -> Unit = {}) {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Eyebrow("Backup & export") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+    ) { pad ->
+        LazyColumn(
+            Modifier.padding(pad).fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth()) {
+                    VaultDial(Modifier.size(132.dp))
+                    Spacer(Modifier.height(20.dp))
+                    Text("Yours to take\nwith you.", fontFamily = Serif, fontSize = 34.sp,
+                        lineHeight = 39.sp, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(16.dp))
+                    DiamondRule()
+                }
+            }
+            item {
+                Column {
+                    listOf(
+                        Icons.Filled.Backup to ("Encrypted backup" to "One password-protected file. Always free."),
+                        Icons.Filled.PictureAsPdf to ("PDF export" to "Share, print or save. No watermark."),
+                        Icons.Filled.CloudOff to ("No cloud" to "No account. No internet permission."),
+                    ).forEach { (icon, copy) ->
+                        Row(Modifier.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(icon, null, tint = Archive.Brass, modifier = Modifier.size(26.dp))
+                            Spacer(Modifier.width(16.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(copy.first, fontFamily = Serif, fontSize = 19.sp,
+                                    fontWeight = FontWeight.SemiBold)
+                                Text(copy.second, fontSize = 13.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        Hairline()
+                    }
+                }
+            }
+            item {
+                Button(onClick = {}, Modifier.fillMaxWidth().height(56.dp),
+                    shape = RoundedCornerShape(4.dp)) {
+                    Icon(Icons.Filled.Backup, null, tint = Archive.BrassBright)
+                    Spacer(Modifier.width(10.dp)); Text("Export encrypted backup")
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(onClick = {}, Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(4.dp)) { Text("Import backup") }
+            }
+        }
+    }
+}
+
+/** Sign + share workflow on the fictional demo folio. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SignSharePreviewScreen(onBack: () -> Unit = {}) {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Eyebrow("Sign & share · Pro") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
+                actions = { IconButton(onClick = {}) { Icon(Icons.Filled.Share, "Share PDF") } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+    ) { pad ->
+        Column(
+            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text("Sign it. Send the PDF.", fontFamily = Serif, fontSize = 30.sp, lineHeight = 34.sp)
+            Box(Modifier.fillMaxWidth().aspectRatio(0.82f)) {
+                DemoPage("Apartment lease 2026", listOf(
+                    "Renewal terms and notice period", "", "Term        Jan 2026 – Dec 2026",
+                    "Rent        $1,850 / month", "Deposit     $1,850", "",
+                    "Signed below on Dec 23, 2026.",
+                ), Modifier.fillMaxSize(), eyebrow = "Contract · Home")
+                Canvas(
+                    Modifier.fillMaxWidth(0.52f).height(64.dp)
+                        .align(Alignment.BottomStart).offset(x = 40.dp, y = (-58).dp),
+                ) {
+                    val ink = Color(0xFF27355C)
+                    val sig = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(size.width * 0.02f, size.height * 0.72f)
+                        cubicTo(size.width * 0.16f, size.height * 0.05f,
+                            size.width * 0.24f, size.height * 0.95f,
+                            size.width * 0.38f, size.height * 0.42f)
+                        cubicTo(size.width * 0.50f, size.height * 0.02f,
+                            size.width * 0.56f, size.height * 0.88f,
+                            size.width * 0.70f, size.height * 0.50f)
+                        cubicTo(size.width * 0.82f, size.height * 0.18f,
+                            size.width * 0.90f, size.height * 0.62f,
+                            size.width * 0.99f, size.height * 0.38f)
+                    }
+                    drawPath(sig, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(5f))
+                    drawLine(ink.copy(alpha = 0.55f),
+                        Offset(0f, size.height * 0.92f), Offset(size.width, size.height * 0.92f),
+                        strokeWidth = 2.5f)
+                }
+            }
+            FolioToolbar(listOf(
+                Triple(Icons.Filled.Draw, "Sign") {},
+                Triple(Icons.Filled.VisibilityOff, "Redact") {},
+                Triple(Icons.Filled.Share, "Share PDF") {},
+                Triple(Icons.Filled.Print, "Print") {},
+            ))
+            Button(onClick = {}, Modifier.fillMaxWidth().height(56.dp),
+                shape = RoundedCornerShape(4.dp)) {
+                Icon(Icons.Filled.Share, null, tint = Archive.BrassBright)
+                Spacer(Modifier.width(10.dp)); Text("Share signed PDF")
+            }
+            TrustLine("Signature burns into the export.",
+                MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/** Wear expiry list, full-bleed square render of the watch UI. */
+@Composable
+fun WearExpiryPreviewScreen() {
+    Column(
+        Modifier.fillMaxSize().background(Archive.Night).padding(horizontal = 30.dp, vertical = 26.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Eyebrow("FolioVault", color = Archive.BrassBright)
+        Spacer(Modifier.height(14.dp))
+        Text("Driver license", fontFamily = Serif, color = Archive.NightInk, fontSize = 21.sp,
+            textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
+        ExpiryStamp("Expires in 12 days", ExpiryState.SOON)
+        Spacer(Modifier.height(16.dp))
+        Box(Modifier.width(48.dp).height(1.dp).background(Archive.NightHairline))
+        Spacer(Modifier.height(14.dp))
+        Text("Washer warranty", fontFamily = Serif, color = Archive.NightSoft, fontSize = 16.sp)
+        Text("EXPIRES IN 26 DAYS", color = Archive.BrassBright, fontSize = 11.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp,
+            style = TextStyle(fontFeatureSettings = "tnum"))
+        Spacer(Modifier.height(18.dp))
+        Surface(color = Archive.BrassBright, shape = RoundedCornerShape(50)) {
+            Text("＋ SCAN LATER", Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                color = Archive.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+        }
+    }
+}
+
+/** Wear Tile render, mirroring ExpiryTileService layout and copy. */
+@Composable
+fun WearTilePreviewScreen() {
+    Column(
+        Modifier.fillMaxSize().background(Archive.Night).padding(horizontal = 34.dp, vertical = 30.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text("FOLIOVAULT · EXPIRY", color = Archive.BrassBright, fontSize = 13.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+        Spacer(Modifier.height(16.dp))
+        listOf(
+            "Apartment lease 2026" to "EXPIRES IN 5 DAYS",
+            "Driver license" to "EXPIRES IN 12 DAYS",
+            "Washer warranty" to "EXPIRES IN 26 DAYS",
+        ).forEach { (title, label) ->
+            Text(title, fontFamily = Serif, color = Archive.NightInk, fontSize = 19.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, color = Archive.BrassBright, fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp,
+                style = TextStyle(fontFeatureSettings = "tnum"))
+            Spacer(Modifier.height(13.dp))
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.singhsec.scanvault.ui
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.print.PrintAttributes
@@ -46,6 +47,7 @@ fun DetailScreen(
     doc: DocumentEntity, repo: VaultRepo, allDocs: List<DocumentEntity>, isPro: Boolean,
     onBack: () -> Unit, onPaywall: () -> Unit, onAddPages: () -> Unit, onImportPages: () -> Unit,
     toast: (String) -> Unit,
+    hasExpiryReminder: Boolean = true, onEnableReminders: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -62,6 +64,11 @@ fun DetailScreen(
     var pageSize by remember { mutableStateOf(PageSize.A4) }
     var quality by remember { mutableStateOf(PdfQuality.BALANCED) }
     var exportAction by remember { mutableStateOf("share") }
+    var showReminderPrompt by remember { mutableStateOf(false) }
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { onEnableReminders(); toast("Expiry reminders on.") }
+        else toast("Notifications off — reminders can't reach you.")
+    }
 
     suspend fun buildToFile(): File {
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
@@ -282,8 +289,23 @@ fun DetailScreen(
     }
 
     if (showEdit) EditDocDialog(doc, onDismiss = { showEdit = false }) { updated ->
+        val firstExpiry = doc.expiryDate == null && updated.expiryDate != null && !hasExpiryReminder
         scope.launch { repo.updateDocument(updated) }; showEdit = false
+        // Ask only now, after the first expiry date exists — never on launch.
+        if (firstExpiry) showReminderPrompt = true
     }
+    if (showReminderPrompt) AlertDialog(
+        onDismissRequest = { showReminderPrompt = false },
+        title = { Text("Remind you before it expires?") },
+        text = { Text("One quiet reminder on this phone. Nothing leaves the device.") },
+        confirmButton = {
+            Button(onClick = {
+                showReminderPrompt = false
+                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }) { Text("Turn on reminders") }
+        },
+        dismissButton = { TextButton(onClick = { showReminderPrompt = false }) { Text("Not now") } },
+    )
     if (showExport) AlertDialog(
         onDismissRequest = { showExport = false },
         title = { Text("Export PDF") },

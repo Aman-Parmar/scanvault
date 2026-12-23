@@ -25,7 +25,8 @@ children). Not a Families-policy app. No ads.
 
 ## Permissions justification
 - POST_NOTIFICATIONS: expiry reminders for IDs/warranties/contracts. Requested
-  only when the user enables reminders. Declining disables reminders only.
+  only after the user sets a first expiry date (soft prompt) or enables
+  reminders in Settings. Never on launch. Declining disables reminders only.
 - USE_BIOMETRIC: optional vault unlock. PIN fallback always available.
 - No CAMERA permission: scanning uses the Google Play services document
   scanner UI; fallback uses the system camera app via intent.
@@ -43,3 +44,9 @@ children). Not a Families-policy app. No ads.
 Library: Play Billing 8.3.0. Restore purchases in-app. Grace/hold handled by
 Play; entitlement re-queried on launch. Existing documents/export never gated.
 
+## Preview video (post-launch asset task — not in v1 submission)
+No preview video ships with the first submission; do not upload a placeholder.
+Post-launch: 20s capture of the real app — scan a receipt → search hit
+highlighted → redact → lock — real UI in the first 10s, ≥80% actual
+experience, captions, YouTube public/unlisted with ads off and embedding on.
+Feature graphic already serves as the video cover.

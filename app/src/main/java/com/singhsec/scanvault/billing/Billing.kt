@@ -13,7 +13,10 @@ object Products {
     val subs = listOf(MONTHLY, YEARLY)
 }
 
-data class OfferUi(val productId: String, val title: String, val price: String, val detail: String)
+data class OfferUi(
+    val productId: String, val title: String, val price: String, val detail: String,
+    val perMonth: String = "", val hasTrial: Boolean = false,
+)
 
 /** Play Billing 8. Prices always rendered from Play; fallbacks only before Play responds. */
 class BillingManager(context: Context, private val onProChanged: (Boolean) -> Unit) : PurchasesUpdatedListener {
@@ -65,6 +68,12 @@ class BillingManager(context: Context, private val onProChanged: (Boolean) -> Un
             val price = subOffer?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice
                 ?: d.oneTimePurchaseOfferDetails?.formattedPrice ?: ""
             val trial = subOffer?.pricingPhases?.pricingPhaseList?.any { it.priceAmountMicros == 0L } == true
+            val paidPhase = subOffer?.pricingPhases?.pricingPhaseList?.lastOrNull { it.priceAmountMicros > 0 }
+            val perMonth = if (id == Products.YEARLY && paidPhase != null) {
+                val fmt = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.US)
+                runCatching { fmt.currency = java.util.Currency.getInstance(paidPhase.priceCurrencyCode) }
+                fmt.format(paidPhase.priceAmountMicros / 12.0 / 1_000_000.0) + "/month, billed yearly"
+            } else ""
             OfferUi(id, when (id) {
                 Products.MONTHLY -> "Pro Monthly"; Products.YEARLY -> "Pro Yearly"; else -> "Pro Lifetime"
             }, price, when {
@@ -72,7 +81,7 @@ class BillingManager(context: Context, private val onProChanged: (Boolean) -> Un
                 id == Products.YEARLY -> "Billed yearly. Cancel anytime in Google Play."
                 id == Products.MONTHLY -> "Billed monthly. Cancel anytime in Google Play."
                 else -> "One-time payment. Yours forever."
-            })
+            }, perMonth = perMonth, hasTrial = trial)
         }
     }
 

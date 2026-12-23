@@ -7,3 +7,5 @@
 *.jks
 *.keystore
 keystore.properties
+/docs/play/screenshots/raw/
+/docs/play/screenshots/raw-wear/
