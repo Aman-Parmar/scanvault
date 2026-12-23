@@ -17,6 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.singhsec.scanvault.core.PinHash
 import com.singhsec.scanvault.data.AppSettings
 import com.singhsec.scanvault.data.SettingsStore
@@ -39,6 +42,7 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     var storage by remember { mutableLongStateOf(0L) }
     var showPin by remember { mutableStateOf(false) }
+    var showPinOff by remember { mutableStateOf(false) }
     var backupPassword by remember { mutableStateOf("") }
     var showBackup by remember { mutableStateOf<String?>(null) } // export | import
     LaunchedEffect(Unit) { storage = withContext(Dispatchers.IO) { repo.storageBytes() } }
@@ -57,8 +61,12 @@ fun SettingsScreen(
     val backupOpen = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) scope.launch {
             runCatching {
-                val n = context.contentResolver.openInputStream(uri)?.use { repo.importBackup(backupPassword.toCharArray(), it) } ?: 0
-                toast("Imported $n document(s) from backup.")
+                val r = context.contentResolver.openInputStream(uri)?.use { repo.importBackup(backupPassword.toCharArray(), it) }
+                toast(when {
+                    r == null -> "Could not open that file."
+                    r.duplicatesSkipped > 0 -> "Imported ${r.imported} document(s); skipped ${r.duplicatesSkipped} already in your vault."
+                    else -> "Imported ${r.imported} document(s) from backup."
+                })
             }.onFailure { toast("Import failed — wrong password or not a FolioVault backup.") }
         }
     }
@@ -70,8 +78,8 @@ fun SettingsScreen(
             item {
                 ListItem(
                     headlineContent = { Text(if (isPro) "FolioVault Pro active" else "Free plan") },
-                    supportingContent = { Text(if (isPro) "Unlimited documents, OCR search, expiry watch, sign & redact, encrypted backup, watch."
-                        else "10 documents, full scanning and export. Pro unlocks the rest.") },
+                    supportingContent = { Text(if (isPro) "Unlimited documents, OCR search, expiry watch, sign & redact, watch."
+                        else "10 documents, full scanning, export and encrypted backup. Pro unlocks the rest.") },
                     leadingContent = { Icon(Icons.Filled.WorkspacePremium, null) },
                     modifier = Modifier.clickable { onPaywall() },
                 )
@@ -92,7 +100,7 @@ fun SettingsScreen(
                     supportingContent = { Text("Biometrics can unlock too. PIN is stored only as a salted hash on this phone.") },
                     leadingContent = { Icon(Icons.Filled.Lock, null) },
                     trailingContent = {
-                        if (settings.lockEnabled) TextButton(onClick = { scope.launch { store.setLock(false) } }) { Text("Turn off") }
+                        if (settings.lockEnabled) TextButton(onClick = { showPinOff = true }) { Text("Turn off") }
                     },
                     modifier = Modifier.clickable { showPin = true },
                 )
@@ -132,13 +140,25 @@ fun SettingsScreen(
                     },
                 )
             }
+            item {
+                Column {
+                    Text("Remind me starting", fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(7 to "7 days", 14 to "14 days", 30 to "30 days", 60 to "60 days").forEach { (v, label) ->
+                            FilterChip(selected = settings.reminderDays == v,
+                                onClick = { scope.launch { store.setReminders(settings.remindersEnabled, v) } },
+                                label = { Text(label) })
+                        }
+                    }
+                }
+            }
             item { SectionTitle("Backup") }
             item {
                 ListItem(
-                    headlineContent = { Text("Export encrypted backup" + if (!isPro) " (Pro)" else "") },
-                    supportingContent = { Text("Password-encrypted file (AES-256-GCM) you save wherever you like. Plain PDF export is always free.") },
+                    headlineContent = { Text("Export encrypted backup") },
+                    supportingContent = { Text("Password-encrypted file (AES-256-GCM) you save wherever you like. Always free — your data is yours.") },
                     leadingContent = { Icon(Icons.Filled.Backup, null) },
-                    modifier = Modifier.clickable { if (isPro) showBackup = "export" else onPaywall() },
+                    modifier = Modifier.clickable { showBackup = "export" },
                 )
             }
             item {
@@ -183,28 +203,61 @@ fun SettingsScreen(
     }
 
     if (showPin) {
+        var current by remember { mutableStateOf("") }
         var pin by remember { mutableStateOf("") }
         var confirm by remember { mutableStateOf("") }
+        val currentOk = !settings.lockEnabled || PinHash.verify(current, settings.pinSalt, settings.pinHash)
         AlertDialog(
             onDismissRequest = { showPin = false }, title = { Text("Set vault PIN") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (settings.lockEnabled) OutlinedTextField(current,
+                        { if (it.length <= 4 && it.all(Char::isDigit)) current = it },
+                        label = { Text("Current PIN") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
                     OutlinedTextField(pin, { if (it.length <= 4 && it.all(Char::isDigit)) pin = it },
-                        label = { Text("4-digit PIN") }, singleLine = true)
+                        label = { Text("4-digit PIN") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
                     OutlinedTextField(confirm, { if (it.length <= 4 && it.all(Char::isDigit)) confirm = it },
-                        label = { Text("Confirm PIN") }, singleLine = true)
+                        label = { Text("Confirm PIN") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
                     if (pin.length == 4 && confirm.length == 4 && pin != confirm)
                         Text("PINs don't match.", color = MaterialTheme.colorScheme.error)
                 }
             },
             confirmButton = {
-                Button(enabled = pin.length == 4 && pin == confirm, onClick = {
+                Button(enabled = currentOk && pin.length == 4 && pin == confirm, onClick = {
                     val salt = PinHash.newSalt()
                     scope.launch { store.setLock(true, PinHash.hash(pin, salt), salt) }
                     showPin = false; toast("Vault lock on.")
                 }) { Text("Turn on lock") }
             },
             dismissButton = { TextButton(onClick = { showPin = false }) { Text("Cancel") } },
+        )
+    }
+    if (showPinOff) {
+        var current by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showPinOff = false }, title = { Text("Turn off vault lock?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Enter your current PIN to turn the lock off.")
+                    OutlinedTextField(current, { if (it.length <= 4 && it.all(Char::isDigit)) current = it },
+                        label = { Text("Current PIN") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = PinHash.verify(current, settings.pinSalt, settings.pinHash),
+                    onClick = { scope.launch { store.setLock(false) }; showPinOff = false; toast("Vault lock off.") },
+                ) { Text("Turn off lock") }
+            },
+            dismissButton = { TextButton(onClick = { showPinOff = false }) { Text("Keep lock") } },
         )
     }
     showBackup?.let { mode ->
@@ -216,11 +269,13 @@ fun SettingsScreen(
                     Text(if (mode == "export")
                         "Choose a strong password. The backup file is AES-256-GCM encrypted (PBKDF2, 210k iterations). Without the password, nobody — including us — can open it."
                     else "Enter the password used when this backup was created.")
-                    OutlinedTextField(backupPassword, { backupPassword = it }, label = { Text("Backup password") }, singleLine = true)
+                    OutlinedTextField(backupPassword, { backupPassword = it }, label = { Text("Backup password") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                 }
             },
             confirmButton = {
-                Button(enabled = backupPassword.length >= 8, onClick = {
+                Button(enabled = if (mode == "export") backupPassword.length >= 8 else backupPassword.isNotEmpty(), onClick = {
                     if (mode == "export") backupCreate.launch("foliovault-backup.fvb")
                     else backupOpen.launch(arrayOf("*/*"))
                     showBackup = null

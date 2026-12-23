@@ -57,6 +57,7 @@ fun DetailScreen(
     var cropPage by remember { mutableStateOf<PageEntity?>(null) }
     var showMerge by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDeletePage by remember { mutableStateOf<PageEntity?>(null) }
     var pageSize by remember { mutableStateOf(PageSize.A4) }
     var quality by remember { mutableStateOf(PdfQuality.BALANCED) }
     var exportAction by remember { mutableStateOf("share") }
@@ -123,13 +124,13 @@ fun DetailScreen(
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    AssistChip(onClick = { exportAction = "share"; showExport = true }, label = { Text("Share PDF") },
+                    AssistChip(onClick = { if (pages.isEmpty()) toast("Add pages first — there is nothing to export yet.") else { exportAction = "share"; showExport = true } }, label = { Text("Share PDF") },
                         leadingIcon = { Icon(Icons.Filled.Share, null, Modifier.size(16.dp)) })
-                    AssistChip(onClick = { exportAction = "save"; showExport = true }, label = { Text("Save PDF") },
+                    AssistChip(onClick = { if (pages.isEmpty()) toast("Add pages first — there is nothing to export yet.") else { exportAction = "save"; showExport = true } }, label = { Text("Save PDF") },
                         leadingIcon = { Icon(Icons.Filled.Save, null, Modifier.size(16.dp)) })
-                    AssistChip(onClick = { printPdf() }, label = { Text("Print") },
+                    AssistChip(onClick = { if (pages.isEmpty()) toast("Add pages first — there is nothing to print yet.") else printPdf() }, label = { Text("Print") },
                         leadingIcon = { Icon(Icons.Filled.Print, null, Modifier.size(16.dp)) })
-                    AssistChip(onClick = { if (isPro) showSign = true else onPaywall() }, label = { Text("Sign") },
+                    AssistChip(onClick = { when { pages.isEmpty() -> toast("Add pages first, then sign."); isPro -> showSign = true; else -> onPaywall() } }, label = { Text("Sign") },
                         leadingIcon = { Icon(Icons.Filled.Draw, null, Modifier.size(16.dp)) })
                     AssistChip(onClick = { showOcr = true }, label = { Text("OCR text") },
                         leadingIcon = { Icon(Icons.Filled.TextFields, null, Modifier.size(16.dp)) })
@@ -186,7 +187,14 @@ fun DetailScreen(
                             IconButton(onClick = {
                                 if (index < pages.lastIndex) scope.launch { repo.reorderPages(doc.id, PageOps.move(pages, index, index + 1)) }
                             }, enabled = index < pages.lastIndex) { Icon(Icons.Filled.ArrowDownward, "Move page down") }
-                            IconButton(onClick = { scope.launch { repo.updatePage(page.copy(rotation = (page.rotation + 90) % 360)) } }) {
+                            IconButton(onClick = { scope.launch {
+                                // Boxes rotate with the page so they stay over the same content.
+                                val moved = RedactRect.parseAll(page.redactions).map { it.rotated90() }
+                                repo.updatePage(page.copy(
+                                    rotation = (page.rotation + 90) % 360,
+                                    redactions = RedactRect.serializeAll(moved),
+                                ))
+                            } }) {
                                 Icon(Icons.Filled.RotateRight, "Rotate page")
                             }
                             IconButton(onClick = {
@@ -198,12 +206,15 @@ fun DetailScreen(
                                 Icon(Icons.Filled.VisibilityOff, "Redact page (Pro)")
                             }
                             IconButton(onClick = {
-                                scope.launch {
+                                if (!isPro && allDocs.size >= Entitlement.FREE_DOC_LIMIT) {
+                                    toast("Free plan holds ${Entitlement.FREE_DOC_LIMIT} documents. Pro removes the limit.")
+                                    onPaywall()
+                                } else scope.launch {
                                     val newId = repo.splitDocument(doc, index)
                                     toast(if (newId != null) "Split into a new document." else "Nothing to split after this page.")
                                 }
                             }) { Icon(Icons.Filled.ContentCut, "Split after this page") }
-                            IconButton(onClick = { scope.launch { repo.deletePage(page) } }) {
+                            IconButton(onClick = { confirmDeletePage = page }) {
                                 Icon(Icons.Filled.DeleteOutline, "Delete page")
                             }
                         }
@@ -345,6 +356,17 @@ fun DetailScreen(
         },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Keep") } },
     )
+    confirmDeletePage?.let { page ->
+        AlertDialog(
+            onDismissRequest = { confirmDeletePage = null }, title = { Text("Delete this page?") },
+            text = { Text("The page image will be permanently deleted from this phone. This cannot be undone.") },
+            confirmButton = {
+                Button(onClick = { scope.launch { repo.deletePage(page) }; confirmDeletePage = null },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Delete page") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDeletePage = null }) { Text("Keep") } },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

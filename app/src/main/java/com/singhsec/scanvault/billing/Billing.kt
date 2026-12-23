@@ -59,7 +59,9 @@ class BillingManager(context: Context, private val onProChanged: (Boolean) -> Un
         details = details + list.associateBy { it.productId }
         _offers.value = listOf(Products.MONTHLY, Products.YEARLY, Products.LIFETIME).mapNotNull { id ->
             val d = details[id] ?: return@mapNotNull null
-            val subOffer = d.subscriptionOfferDetails?.firstOrNull()
+            val subOffer = d.subscriptionOfferDetails?.let { offers ->
+                offers.firstOrNull { o -> o.pricingPhases.pricingPhaseList.any { it.priceAmountMicros == 0L } } ?: offers.firstOrNull()
+            }
             val price = subOffer?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice
                 ?: d.oneTimePurchaseOfferDetails?.formattedPrice ?: ""
             val trial = subOffer?.pricingPhases?.pricingPhaseList?.any { it.priceAmountMicros == 0L } == true
@@ -77,9 +79,15 @@ class BillingManager(context: Context, private val onProChanged: (Boolean) -> Un
     fun queryPurchases() {
         var found = false
         var pending = 2
-        fun done() { if (--pending == 0) { _isPro.value = found; onProChanged(found) } }
+        var allOk = true
+        fun done() {
+            // A failed query (offline, Play hiccup) proves nothing: keep the cached
+            // entitlement instead of stripping Pro from a paying user.
+            if (--pending == 0 && allOk) { _isPro.value = found; onProChanged(found) }
+        }
         for (type in listOf(BillingClient.ProductType.SUBS, BillingClient.ProductType.INAPP)) {
-            client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(type).build()) { _, purchases ->
+            client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(type).build()) { result, purchases ->
+                if (result.responseCode != BillingClient.BillingResponseCode.OK) allOk = false
                 for (p in purchases) {
                     if (p.purchaseState == Purchase.PurchaseState.PURCHASED) {
                         found = true
@@ -101,7 +109,11 @@ class BillingManager(context: Context, private val onProChanged: (Boolean) -> Un
         val d = details[productId]
         if (d == null) { _message.value = "Store not ready yet. Check your connection to Google Play and try again."; start(); return }
         val paramsBuilder = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d)
-        d.subscriptionOfferDetails?.firstOrNull()?.let { paramsBuilder.setOfferToken(it.offerToken) }
+        // Prefer the free-trial offer when Play returns several for one product.
+        d.subscriptionOfferDetails?.let { offers ->
+            (offers.firstOrNull { o -> o.pricingPhases.pricingPhaseList.any { it.priceAmountMicros == 0L } }
+                ?: offers.firstOrNull())?.let { paramsBuilder.setOfferToken(it.offerToken) }
+        }
         val flow = BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(paramsBuilder.build())).build()
         client.launchBillingFlow(activity, flow)
     }

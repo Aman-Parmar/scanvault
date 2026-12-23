@@ -80,7 +80,7 @@ abstract class VaultDb : RoomDatabase() {
         @Volatile private var instance: VaultDb? = null
         fun get(context: Context): VaultDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, VaultDb::class.java, "foliovault.db")
-                .fallbackToDestructiveMigration(dropAllTables = true)
+                // No destructive fallback: a missing migration must never silently wipe the vault.
                 .build().also { instance = it }
         }
     }

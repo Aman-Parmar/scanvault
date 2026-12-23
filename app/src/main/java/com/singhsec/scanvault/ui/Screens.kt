@@ -35,10 +35,17 @@ fun FolioTheme(dark: Boolean, content: @Composable () -> Unit) {
     val scheme = if (dark) darkColorScheme(
         primary = Mint, onPrimary = Color(0xFF06231A), background = Color(0xFF101613),
         surface = Color(0xFF1A211D), onSurface = Color(0xFFE8EDE9), surfaceVariant = Color(0xFF243029),
+        onSurfaceVariant = Color(0xFFB9C6BE), primaryContainer = Color(0xFF14532D),
+        onPrimaryContainer = Color(0xFFD9EDE4), secondaryContainer = Color(0xFF243029),
+        onSecondaryContainer = Color(0xFFE8EDE9), tertiaryContainer = Color(0xFF243029),
+        onTertiaryContainer = Color(0xFFE8EDE9),
     ) else lightColorScheme(
         primary = DeepGreen, onPrimary = Color.White, secondary = Mint,
         background = Paper, surface = Color.White, onSurface = Color(0xFF17211C),
-        surfaceVariant = Color(0xFFE7EFE9),
+        surfaceVariant = Color(0xFFE7EFE9), onSurfaceVariant = Color(0xFF44534A),
+        primaryContainer = Color(0xFFDFF2E7), onPrimaryContainer = DeepGreen,
+        secondaryContainer = Color(0xFFE7EFE9), onSecondaryContainer = Color(0xFF17211C),
+        tertiaryContainer = Color(0xFFE7EFE9), onTertiaryContainer = Color(0xFF17211C),
     )
     MaterialTheme(colorScheme = scheme, content = content)
 }
@@ -180,11 +187,19 @@ fun HomeScreen(
                 Column(Modifier.fillMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Filled.DocumentScanner, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.height(12.dp))
-                    Text(if (query.isBlank()) "No documents yet" else "Nothing matches “$query”", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                    Text("Scan a receipt, ID, warranty or contract.\nIt stays on this phone — no account, no cloud.",
+                    Text(when {
+                        docCount == 0 -> "No documents yet"
+                        query.isNotBlank() -> "Nothing matches “$query”"
+                        else -> "Nothing in this folder yet"
+                    }, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                    Text(if (docCount == 0)
+                        "Scan a receipt, ID, warranty or contract.\nIt stays on this phone — no account, no cloud."
+                    else "Try a different search or folder — your documents are still here.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-                    Spacer(Modifier.height(16.dp))
-                    Button(onClick = onScan) { Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(8.dp)); Text("Scan your first document") }
+                    if (docCount == 0) {
+                        Spacer(Modifier.height(16.dp))
+                        Button(onClick = onScan) { Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(8.dp)); Text("Scan your first document") }
+                    }
                 }
             }
             items(docs, key = { it.id }) { doc -> DocCard(doc, onClick = { onDoc(doc) }, onFavorite = { onFavorite(doc) }) }
@@ -198,7 +213,7 @@ fun OnboardingScreen(onDone: () -> Unit = {}) {
     var page by remember { mutableIntStateOf(0) }
     val pages = listOf(
         Triple(Icons.Filled.DocumentScanner, "Paper in. PDF out.", "Scan receipts, IDs, warranties and contracts with automatic edge detection and cleanup."),
-        Triple(Icons.Filled.Search, "Find it by what's inside", "On-device OCR reads every page, so searching “washer” finds the warranty — no cloud, no account."),
+        Triple(Icons.Filled.Search, "Find it by what's inside", "On-device OCR reads every page, so searching “washer” finds the warranty (Pro) — no cloud, no account."),
         Triple(Icons.Filled.Schedule, "Never miss an expiry", "IDs, warranties and contracts get renewal reminders on your phone and watch."),
         Triple(Icons.Filled.Lock, "Private by design", "No ads, no analytics, no internet permission. Lock the vault with biometrics or a PIN. Export is always free."),
     )
@@ -237,7 +252,7 @@ fun ExpiryScreen(docs: List<UiDoc>, onBack: () -> Unit = {}, onDoc: (UiDoc) -> U
                 Card(colors = CardDefaults.cardColors(containerColor = if (urgent > 0) Color(0xFFF9DEDC) else MaterialTheme.colorScheme.surfaceVariant),
                     shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.padding(16.dp)) {
-                        Text(if (urgent > 0) "$urgent need attention now" else "All clear", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text(when { urgent == 1 -> "1 needs attention now"; urgent > 1 -> "$urgent need attention now"; else -> "All clear" }, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text("Reminders run on-device. Add expiry dates to IDs, warranties and contracts and FolioVault watches them for you.",
                             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -269,7 +284,7 @@ fun PaywallScreen(
                 Column {
                     Icon(Icons.Filled.WorkspacePremium, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
                     Text("Your paper, under control.", fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
-                    Text("Free keeps 10 documents with full scanning and export — forever, no watermark. Pro removes the ceiling.",
+                    Text("Free keeps 10 documents with full scanning, export and encrypted backup — forever, no watermark. Pro removes the ceiling.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -280,8 +295,7 @@ fun PaywallScreen(
                         "OCR search inside every scan",
                         "Expiry dashboard + phone & watch reminders",
                         "Sign and redact before you share",
-                        "Password-encrypted backup file",
-                        "Wear OS tile and scan-later notes",
+                        "Wear OS tile, watch-face complication and scan-later notes",
                     ).forEach { f ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.CheckCircle, null, tint = Mint, modifier = Modifier.size(20.dp))
@@ -314,7 +328,7 @@ fun PaywallScreen(
             }
             item {
                 TextButton(onClick = onRestore, Modifier.fillMaxWidth()) { Text("Restore purchases") }
-                Text("Prices shown are from Google Play for your region. Subscriptions renew automatically until cancelled in Google Play. Your documents and exports are never locked, Pro or not.",
+                Text("Google Play shows the final price for your region before you confirm. Subscriptions renew automatically until cancelled in Google Play. Your documents, exports and backups are never locked, Pro or not.",
                     fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

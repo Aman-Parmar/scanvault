@@ -25,13 +25,13 @@ WHY FOLIOVAULT
 • A real vault — folders, tags, favorites, document types, biometric/PIN lock, optional screenshot blocking.
 • PDF your way — multi-page PDFs in A4, Letter or fit-to-page, share/print/save, merge, split and reorder pages.
 • Sign & redact (Pro) — draw a signature or black out private details; both are burned into the exported PDF.
-• Encrypted backup (Pro) — one password-protected file (AES-256) you store wherever you like. Restoring is always free.
+• Encrypted backup — one password-protected file (AES-256) you store wherever you like. Backup and restore are always free.
 
 FREE, FOREVER
-10 documents with full scanning, PDF export, printing and sharing. No watermark. Your documents and exports are never locked — even if you never pay.
+10 documents with full scanning, PDF export, printing, sharing and encrypted backup. No watermark. Your documents and exports are never locked — even if you never pay.
 
 FOLIOVAULT PRO
-$4.99/month, $24.99/year (7-day free trial), or $49.99 once for lifetime. Unlimited documents, OCR search, expiry dashboard with watch reminders, sign & redact, and encrypted backup. Prices may vary by region and are shown in the app from Google Play. Subscriptions renew automatically until cancelled in Google Play.
+$4.99/month, $24.99/year (7-day free trial), or $49.99 once for lifetime. Unlimited documents, OCR search, expiry dashboard with watch reminders, sign & redact, Wear OS tile and watch-face complication. Prices may vary by region and are shown in the app from Google Play. Subscriptions renew automatically until cancelled in Google Play.
 
 HONEST LIMITS
 OCR reads Latin script. Scanning uses Google Play services' document scanner where available (camera/import fallbacks included); scanned pages are returned to FolioVault and stored only on your device. Expiry reminders are best-effort — Android can delay background work, so don't rely on them as your only reminder for critical documents.
@@ -44,4 +44,4 @@ id scanner, warranty tracker, document vault, offline scanner, private scanner, 
 
 ## Release notes (1.0.0)
 First release: on-device scanning + OCR search, folders/tags/types, expiry reminders with
-Wear OS tile, PDF export/print, sign & redact, biometric/PIN lock, encrypted backup.
+Wear OS tile + complication, PDF export/print, sign & redact, biometric/PIN lock, encrypted backup.

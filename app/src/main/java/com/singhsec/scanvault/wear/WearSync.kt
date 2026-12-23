@@ -18,7 +18,8 @@ object WearSync {
     fun pushExpiry(context: Context, docs: List<DocumentEntity>) {
         val due = Expiry.due(docs, { it.expiryDate?.let(LocalDate::ofEpochDay) }, windowDays = 365).take(10)
         val request = PutDataMapRequest.create(PATH_EXPIRY).apply {
-            dataMap.putStringArrayList("titles", ArrayList(due.map { it.title }))
+            // Titles are newline-joined on the watch; keep them single-line.
+            dataMap.putStringArrayList("titles", ArrayList(due.map { it.title.replace("\n", " ").ifBlank { "Document" } }))
             dataMap.putStringArrayList("labels", ArrayList(due.map { Expiry.label(it.expiryDate?.let(LocalDate::ofEpochDay)) }))
             dataMap.putLong("updatedAt", System.currentTimeMillis())
         }.asPutDataRequest().setUrgent()
@@ -31,8 +32,14 @@ class WearSyncService : WearableListenerService() {
         if (event.path == WearSync.PATH_SCAN_LATER) {
             val note = String(event.data, Charsets.UTF_8).ifBlank { "Scan later" }
             CoroutineScope(Dispatchers.IO).launch {
-                VaultDb.get(applicationContext).dao().insertDocument(
-                    DocumentEntity(title = "Scan later: $note", type = "OTHER", folder = "Inbox", notes = "Captured from watch")
+                val dao = VaultDb.get(applicationContext).dao()
+                val title = "Scan later: $note"
+                // Data Layer can redeliver; don't stack identical notes.
+                val recent = dao.documentsOnce().any {
+                    it.title == title && System.currentTimeMillis() - it.createdAt < 5 * 60_000L
+                }
+                if (!recent) dao.insertDocument(
+                    DocumentEntity(title = title, type = "OTHER", folder = "Inbox", notes = "Captured from watch")
                 )
             }
         }

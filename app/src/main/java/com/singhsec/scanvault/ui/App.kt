@@ -97,13 +97,14 @@ fun FolioApp(activity: FragmentActivity) {
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
 
     LaunchedEffect(Unit) { billing.start(); ExpiryReminderWorker.schedule(context) }
-    LaunchedEffect(docs) {
-        if (isPro && docs.isNotEmpty()) WearSync.pushExpiry(context, docs)
+    LaunchedEffect(docs, isPro) {
+        // Push even when empty / not Pro so the watch never shows stale expiries.
+        WearSync.pushExpiry(context, if (isPro) docs else emptyList())
         runCatching { com.singhsec.scanvault.widget.ExpiryWidget().updateAll(context) }
     }
     LaunchedEffect(billingMessage) { billingMessage?.let { toast(it); billing.clearMessage() } }
-    LaunchedEffect(settings.flagSecure) {
-        if (settings.flagSecure) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    LaunchedEffect(settings.flagSecure, settings.lockEnabled) {
+        if (settings.flagSecure || settings.lockEnabled) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
     // Auto-lock after background timeout
@@ -128,10 +129,18 @@ fun FolioApp(activity: FragmentActivity) {
         if (uris.isEmpty() && pdfUris.isEmpty()) return
         busy = "Saving pages…"
         try {
-            val docId = if (pendingAddTo > 0) pendingAddTo else repo.createDocument("Scan " +
+            val isNew = pendingAddTo <= 0
+            val docId = if (!isNew) pendingAddTo else repo.createDocument("Scan " +
                 LocalDate.now().format(DateTimeFormatter.ofPattern("MMM d, yyyy")))
-            for (uri in uris) runCatching { repo.addImagePage(docId, uri) }
-            for (uri in pdfUris) runCatching { repo.importPdf(docId, uri) }
+            var added = 0
+            for (uri in uris) runCatching { repo.addImagePage(docId, uri); added++ }
+            for (uri in pdfUris) runCatching { added += repo.importPdf(docId, uri) }
+            if (added == 0) {
+                // Don't leave an empty document eating a free-plan slot.
+                if (isNew) repo.document(docId)?.let { repo.deleteDocument(it) }
+                toast("Could not read those files. Try a different image or PDF.")
+                return
+            }
             busy = "Reading text on-device…"
             repo.document(docId)?.let { runCatching { repo.ocrDocument(it) } }
             selectedDocId = docId; screen = Screen.DETAIL
@@ -197,7 +206,7 @@ fun FolioApp(activity: FragmentActivity) {
                 !settings.onboarded -> OnboardingScreen { scope.launch { settingsStore.setOnboarded() } }
                 settings.lockEnabled && !unlocked -> LockScreen(
                     onPin = { pin ->
-                        val ok = PinHash.hash(pin, settings.pinSalt) == settings.pinHash
+                        val ok = PinHash.verify(pin, settings.pinSalt, settings.pinHash)
                         if (ok) unlocked = true
                         ok
                     },

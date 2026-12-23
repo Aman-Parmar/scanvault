@@ -12,6 +12,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.singhsec.scanvault.core.BackupCrypto
 import com.singhsec.scanvault.core.OcrExtract
 import com.singhsec.scanvault.core.RedactRect
+import com.singhsec.scanvault.core.cropped
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -78,7 +79,8 @@ class VaultRepo(private val context: Context) {
             renderer.use { r ->
                 for (i in 0 until minOf(r.pageCount, 200)) { // sanity cap against pathological PDFs
                     r.openPage(i).use { page ->
-                        val scale = 1754f / maxOf(page.width, 1)
+                        // Cap BOTH dimensions: a tall page must not allocate a giant bitmap.
+                        val scale = minOf(1754f / maxOf(page.width, 1), 2480f / maxOf(page.height, 1))
                         val w = (page.width * scale).toInt().coerceAtLeast(1)
                         val h = (page.height * scale).toInt().coerceAtLeast(1)
                         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -99,7 +101,26 @@ class VaultRepo(private val context: Context) {
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDim) sample *= 2
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        return context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+        val decoded = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+            ?: return null
+        // Camera/gallery JPEGs often store rotation only in EXIF; without this they
+        // import sideways and OCR finds nothing.
+        val orientation = runCatching {
+            context.contentResolver.openInputStream(uri)?.use {
+                android.media.ExifInterface(it)
+                    .getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)
+            }
+        }.getOrNull() ?: android.media.ExifInterface.ORIENTATION_NORMAL
+        val matrix = Matrix()
+        when (orientation) {
+            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            else -> return decoded
+        }
+        return Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
     }
 
     fun loadBitmap(page: PageEntity, maxDim: Int = 1600): Bitmap? {
@@ -147,20 +168,39 @@ class VaultRepo(private val context: Context) {
 
     /** Crop by insets (0..0.45 each side) — rewrites the page file. */
     suspend fun cropPage(page: PageEntity, left: Float, top: Float, right: Float, bottom: Float) = withContext(Dispatchers.IO) {
-        val raw = BitmapFactory.decodeFile(pageFile(page).absolutePath) ?: return@withContext
+        val raw = loadBitmap(page.copy(rotation = 0, filter = "COLOR"), 2480) ?: return@withContext
         val x = (raw.width * left).toInt(); val y = (raw.height * top).toInt()
         val w = (raw.width * (1 - left - right)).toInt().coerceAtLeast(10)
         val h = (raw.height * (1 - top - bottom)).toInt().coerceAtLeast(10)
         val cropped = Bitmap.createBitmap(raw, x, y, w, h)
         FileOutputStream(pageFile(page)).use { cropped.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        // Keep redaction boxes glued to the same content after the crop.
+        val moved = RedactRect.parseAll(page.redactions).mapNotNull { it.cropped(left, top, right, bottom) }
+        dao.updatePage(page.copy(redactions = RedactRect.serializeAll(moved)))
     }
 
     suspend fun reorderPages(docId: Long, ordered: List<PageEntity>) {
+        val doc = dao.document(docId)
+        // Signature is stored by page index; remember WHICH page it was on first.
+        val sigPageId = doc?.takeIf { it.signaturePage >= 0 }
+            ?.let { dao.pagesOnce(docId).getOrNull(it.signaturePage)?.id }
         ordered.forEachIndexed { i, p -> if (p.position != i) dao.updatePage(p.copy(position = i)) }
+        if (doc != null && sigPageId != null) {
+            val newIndex = ordered.indexOfFirst { it.id == sigPageId }
+            if (newIndex >= 0 && newIndex != doc.signaturePage) dao.updateDocument(doc.copy(signaturePage = newIndex))
+        }
     }
 
     suspend fun deletePage(page: PageEntity) {
+        val doc = dao.document(page.docId)
+        val index = dao.pagesOnce(page.docId).indexOfFirst { it.id == page.id }
         dao.deletePage(page); pageFile(page).delete()
+        if (doc != null && doc.signaturePage >= 0 && index >= 0) {
+            when {
+                index == doc.signaturePage -> dao.updateDocument(doc.copy(signaturePage = -1))
+                index < doc.signaturePage -> dao.updateDocument(doc.copy(signaturePage = doc.signaturePage - 1))
+            }
+        }
         reorderPages(page.docId, dao.pagesOnce(page.docId))
     }
 
@@ -180,7 +220,15 @@ class VaultRepo(private val context: Context) {
     suspend fun splitDocument(doc: DocumentEntity, atIndex: Int): Long? = withContext(Dispatchers.IO) {
         val pages = dao.pagesOnce(doc.id)
         if (atIndex < 0 || atIndex >= pages.size - 1) return@withContext null
-        val newId = dao.insertDocument(doc.copy(id = 0, title = doc.title + " (part 2)", createdAt = System.currentTimeMillis()))
+        val sigMoves = doc.signaturePage > atIndex
+        val newId = dao.insertDocument(doc.copy(
+            id = 0, title = doc.title + " (part 2)", createdAt = System.currentTimeMillis(),
+            signaturePage = if (sigMoves) doc.signaturePage - atIndex - 1 else -1,
+        ))
+        if (sigMoves) {
+            signatureFile(doc.id).takeIf { it.exists() }?.copyTo(signatureFile(newId), overwrite = true)
+            dao.updateDocument(doc.copy(signaturePage = -1))
+        }
         pages.drop(atIndex + 1).forEachIndexed { i, p ->
             val name = "p${System.nanoTime()}.jpg"
             pageFile(p).copyTo(File(docDir(newId), name), overwrite = true)
@@ -194,11 +242,13 @@ class VaultRepo(private val context: Context) {
     suspend fun ocrPage(page: PageEntity): String {
         val bmp = withContext(Dispatchers.IO) { loadBitmap(page, 2480) } ?: return ""
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        val text = suspendCancellableCoroutine<String> { cont ->
-            recognizer.process(InputImage.fromBitmap(bmp, 0))
-                .addOnSuccessListener { cont.resume(it.text) }
-                .addOnFailureListener { cont.resumeWithException(it) }
-        }
+        val text = try {
+            suspendCancellableCoroutine<String> { cont ->
+                recognizer.process(InputImage.fromBitmap(bmp, 0))
+                    .addOnSuccessListener { cont.resume(it.text) }
+                    .addOnFailureListener { cont.resumeWithException(it) }
+            }
+        } finally { recognizer.close() }
         dao.updatePage(page.copy(ocrText = text))
         return text
     }
@@ -226,6 +276,7 @@ class VaultRepo(private val context: Context) {
      */
     suspend fun buildPdf(doc: DocumentEntity, size: PageSize, quality: PdfQuality, out: OutputStream) = withContext(Dispatchers.IO) {
         val pages = dao.pagesOnce(doc.id)
+        require(pages.isNotEmpty()) { "This document has no pages to export yet." }
         val pdf = PdfDocument()
         val sig = signatureFile(doc.id).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.absolutePath) }
         pages.forEachIndexed { index, page ->
@@ -242,7 +293,12 @@ class VaultRepo(private val context: Context) {
             val scale = minOf(availW / bmp.width, availH / bmp.height)
             val dw = bmp.width * scale; val dh = bmp.height * scale
             val dx = (pw - dw) / 2; val dy = (ph - dh) / 2
-            canvas.drawBitmap(bmp, null, RectF(dx, dy, dx + dw, dy + dh), Paint(Paint.FILTER_BITMAP_FLAG))
+            // Downscale to what the page can actually show (~216dpi) so a 50-page
+            // document does not hold 50 full-resolution bitmaps in the PDF.
+            val needW = (dw * 3).toInt().coerceAtLeast(1)
+            val toDraw = if (bmp.width > needW) Bitmap.createScaledBitmap(bmp, needW, (bmp.height * needW / bmp.width).coerceAtLeast(1), true) else bmp
+            canvas.drawBitmap(toDraw, null, RectF(dx, dy, dx + dw, dy + dh), Paint(Paint.FILTER_BITMAP_FLAG))
+            if (toDraw !== bmp) toDraw.recycle()
             // Burn redactions
             val black = Paint().apply { color = Color.BLACK; style = Paint.Style.FILL }
             for (r in RedactRect.parseAll(page.redactions)) {
@@ -260,7 +316,13 @@ class VaultRepo(private val context: Context) {
     fun storageBytes(): Long =
         File(context.filesDir, "docs").walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
-    /** Encrypted backup: ZIP(documents.json + page files + signatures) → AES-256-GCM. */
+    data class ImportResult(val imported: Int, val duplicatesSkipped: Int)
+
+    /**
+     * Encrypted backup: ZIP(documents.json + page files + signatures) → AES-256-GCM.
+     * Streamed through a temp file so a large vault never sits in memory whole.
+     * Always free (export and import) — the user's data is never held hostage.
+     */
     suspend fun exportBackup(password: CharArray, out: OutputStream) = withContext(Dispatchers.IO) {
         val docs = dao.documentsOnce(); val pages = dao.allPagesOnce()
         val json = JSONObject()
@@ -275,55 +337,76 @@ class VaultRepo(private val context: Context) {
             put("docId", p.docId); put("position", p.position); put("fileName", p.fileName)
             put("ocrText", p.ocrText); put("rotation", p.rotation); put("filter", p.filter); put("redactions", p.redactions)
         } }))
-        val zipBytes = ByteArrayOutputStream()
-        ZipOutputStream(zipBytes).use { zip ->
-            zip.putNextEntry(ZipEntry("documents.json")); zip.write(json.toString().toByteArray()); zip.closeEntry()
-            for (p in pages) {
-                val f = pageFile(p); if (!f.exists()) continue
-                zip.putNextEntry(ZipEntry("docs/${p.docId}/${p.fileName}")); f.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
+        val tmp = File.createTempFile("foliovault-backup", ".zip", context.cacheDir)
+        try {
+            ZipOutputStream(FileOutputStream(tmp)).use { zip ->
+                zip.putNextEntry(ZipEntry("documents.json")); zip.write(json.toString().toByteArray()); zip.closeEntry()
+                for (p in pages) {
+                    val f = pageFile(p); if (!f.exists()) continue
+                    zip.putNextEntry(ZipEntry("docs/${p.docId}/${p.fileName}")); f.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
+                }
+                for (d in docs) {
+                    val sig = signatureFile(d.id); if (!sig.exists()) continue
+                    zip.putNextEntry(ZipEntry("docs/${d.id}/signature.png")); sig.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
+                }
             }
-            for (d in docs) {
-                val sig = signatureFile(d.id); if (!sig.exists()) continue
-                zip.putNextEntry(ZipEntry("docs/${d.id}/signature.png")); sig.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
-            }
-        }
-        out.write(BackupCrypto.encrypt(zipBytes.toByteArray(), password)); out.flush()
+            tmp.inputStream().use { BackupCrypto.encryptStream(it, out, password) }
+        } finally { tmp.delete() }
     }
 
-    /** Import a backup as NEW documents (never overwrites). Returns documents imported. */
-    suspend fun importBackup(password: CharArray, input: InputStream): Int = withContext(Dispatchers.IO) {
-        val plain = BackupCrypto.decrypt(input.readBytes(), password)
-        val files = mutableMapOf<String, ByteArray>()
-        ZipInputStream(ByteArrayInputStream(plain)).use { zip ->
-            var entry = zip.nextEntry
-            while (entry != null) { files[entry.name] = zip.readBytes(); entry = zip.nextEntry }
-        }
-        val json = JSONObject(String(files["documents.json"] ?: throw IOException("Backup missing metadata")))
-        val docsJson = json.getJSONArray("documents"); val pagesJson = json.getJSONArray("pages")
-        val idMap = mutableMapOf<Long, Long>()
-        for (i in 0 until docsJson.length()) {
-            val d = docsJson.getJSONObject(i)
-            val newId = dao.insertDocument(DocumentEntity(
-                title = d.optString("title", "Imported document"), type = d.optString("type", "OTHER"),
-                folder = d.optString("folder", "Inbox"), tags = d.optString("tags"),
-                favorite = d.optBoolean("favorite"), createdAt = d.optLong("createdAt", System.currentTimeMillis()),
-                docDate = if (d.has("docDate")) d.optLong("docDate") else null,
-                expiryDate = if (d.has("expiryDate")) d.optLong("expiryDate") else null,
-                total = if (d.has("total")) d.optString("total") else null,
-                notes = d.optString("notes"), signaturePage = d.optInt("signaturePage", -1),
-            ))
-            idMap[d.optLong("id")] = newId
-            files["docs/${d.optLong("id")}/signature.png"]?.let { signatureFile(newId).writeBytes(it) }
-        }
-        for (i in 0 until pagesJson.length()) {
-            val p = pagesJson.getJSONObject(i)
-            val newDoc = idMap[p.optLong("docId")] ?: continue
-            val name = "p${System.nanoTime()}.jpg"
-            files["docs/${p.optLong("docId")}/${p.optString("fileName")}"]?.let { File(docDir(newDoc), name).writeBytes(it) } ?: continue
-            dao.insertPage(PageEntity(docId = newDoc, position = p.optInt("position"), fileName = name,
-                ocrText = p.optString("ocrText"), rotation = p.optInt("rotation"),
-                filter = p.optString("filter", "COLOR"), redactions = p.optString("redactions")))
-        }
-        idMap.size
+    /**
+     * Import a backup as NEW documents (never overwrites). Documents already in the
+     * vault (same title + creation time) are skipped, so restoring twice — or onto a
+     * phone that already has them — does not duplicate everything. Wrong password or
+     * a corrupt file throws before anything is written.
+     */
+    suspend fun importBackup(password: CharArray, input: InputStream): ImportResult = withContext(Dispatchers.IO) {
+        val tmp = File.createTempFile("foliovault-restore", ".zip", context.cacheDir)
+        try {
+            // Decrypt fully first: GCM tag failure here = wrong password/corrupt, zero writes.
+            FileOutputStream(tmp).use { BackupCrypto.decryptStream(input, it, password) }
+            java.util.zip.ZipFile(tmp).use { zip ->
+                val metaEntry = zip.getEntry("documents.json") ?: throw IOException("Backup missing metadata")
+                require(metaEntry.size in 1..20_000_000) { "Backup metadata is not valid" }
+                val json = JSONObject(zip.getInputStream(metaEntry).use { it.readBytes().decodeToString() })
+                val docsJson = json.getJSONArray("documents"); val pagesJson = json.getJSONArray("pages")
+                val existing = dao.documentsOnce().map { it.title to it.createdAt }.toHashSet()
+                val idMap = mutableMapOf<Long, Long>()
+                var skipped = 0
+                for (i in 0 until docsJson.length()) {
+                    val d = docsJson.getJSONObject(i)
+                    val title = d.optString("title", "Imported document")
+                    val createdAt = d.optLong("createdAt", System.currentTimeMillis())
+                    if ((title to createdAt) in existing) { skipped++; continue }
+                    val newId = dao.insertDocument(DocumentEntity(
+                        title = title, type = d.optString("type", "OTHER"),
+                        folder = d.optString("folder", "Inbox"), tags = d.optString("tags"),
+                        favorite = d.optBoolean("favorite"), createdAt = createdAt,
+                        docDate = if (d.has("docDate")) d.optLong("docDate") else null,
+                        expiryDate = if (d.has("expiryDate")) d.optLong("expiryDate") else null,
+                        total = if (d.has("total")) d.optString("total") else null,
+                        notes = d.optString("notes"), signaturePage = d.optInt("signaturePage", -1),
+                    ))
+                    idMap[d.optLong("id")] = newId
+                    zip.getEntry("docs/${d.optLong("id")}/signature.png")?.let { entry ->
+                        if (entry.size in 1..20_000_000) {
+                            zip.getInputStream(entry).use { ins -> FileOutputStream(signatureFile(newId)).use { ins.copyTo(it) } }
+                        }
+                    }
+                }
+                for (i in 0 until pagesJson.length()) {
+                    val pg = pagesJson.getJSONObject(i)
+                    val newDoc = idMap[pg.optLong("docId")] ?: continue
+                    val entry = zip.getEntry("docs/${pg.optLong("docId")}/${pg.optString("fileName")}") ?: continue
+                    if (entry.size !in 1..60_000_000) continue // sanity cap per page image
+                    val name = "p${System.nanoTime()}.jpg"
+                    zip.getInputStream(entry).use { ins -> FileOutputStream(File(docDir(newDoc), name)).use { ins.copyTo(it) } }
+                    dao.insertPage(PageEntity(docId = newDoc, position = pg.optInt("position"), fileName = name,
+                        ocrText = pg.optString("ocrText"), rotation = pg.optInt("rotation"),
+                        filter = pg.optString("filter", "COLOR"), redactions = pg.optString("redactions")))
+                }
+                ImportResult(idMap.size, skipped)
+            }
+        } finally { tmp.delete() }
     }
 }

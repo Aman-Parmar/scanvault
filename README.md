@@ -16,12 +16,12 @@ cloud, no ads, **no INTERNET permission** (CI verifies the merged manifest).
 - Multi-page PDF (A4/Letter/fit, quality options), merge/split/reorder/rotate/
   filter/crop, signature stamp, redaction burned into exports, share/save/print
 - Biometric/PIN lock, auto-lock, optional FLAG_SECURE
-- Password-encrypted backup export/import (AES-256-GCM, PBKDF2 210k) — import always free
+- Password-encrypted backup export/import (AES-256-GCM, PBKDF2 210k) — export and import always free
 - Glance widget (expiring docs); Wear OS expiry Tile + list + scan-later notes
   via Data Layer (watch is a glance/reminder surface, not a scanner)
 - Free: 10 documents, full scan/PDF/export. Pro $4.99/mo, $24.99/yr (7-day
   trial), $49.99 lifetime — unlimited, OCR search, expiry dashboard, sign/redact,
-  encrypted backup, watch. Existing documents/export are never locked.
+  watch tile + complication. Existing documents/export are never locked.
 
 ## Build
 CI (GitHub Actions) is the build machine: unit tests, lint, assembleDebug

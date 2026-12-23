@@ -95,7 +95,7 @@ fun RedactEditor(bitmap: Bitmap?, initial: List<RedactRect>, onSave: (List<Redac
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         Box(
-            Modifier.fillMaxWidth().aspectRatio(0.78f).background(Color.White, RoundedCornerShape(12.dp))
+            Modifier.fillMaxWidth().aspectRatio(bitmap?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 0.78f).background(Color.White, RoundedCornerShape(12.dp))
                 .onSizeChanged { boxSize = it }
                 .pointerInput(Unit) {
                     detectDragGestures(

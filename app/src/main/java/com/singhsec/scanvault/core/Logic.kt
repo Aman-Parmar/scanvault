@@ -1,5 +1,7 @@
 package com.singhsec.scanvault.core
 
+import java.io.InputStream
+import java.io.OutputStream
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.LocalDate
@@ -101,7 +103,10 @@ object OcrExtract {
         val totalCandidates = lines.filter { totalLine.containsMatchIn(it) }
             .flatMap { money.findAll(it).map { m -> m.groupValues[1].replace(",", "") } }
             .mapNotNull { it.toDoubleOrNull() }
-        val allMoney = money.findAll(text).map { it.groupValues[1].replace(",", "") }
+        // Fallback only trusts values that look like money (currency symbol or cents),
+        // never bare integers (serials, years, account fragments).
+        val strictMoney = Regex("""(?:[$€£]\s*\d[\d,]*(?:\.\d{2})?|\d[\d,]*\.\d{2})""")
+        val allMoney = strictMoney.findAll(text).map { it.value.replace(Regex("[^0-9.]"), "") }
             .mapNotNull { it.toDoubleOrNull() }.toList()
         val totalValue = totalCandidates.maxOrNull() ?: allMoney.maxOrNull()
         val total = totalValue?.let { "$" + "%,.2f".format(it) }
@@ -112,7 +117,8 @@ object OcrExtract {
             val dates = parseDatesIn(line)
             if (dates.isEmpty()) continue
             if (expiryLine.containsMatchIn(line)) { if (expiry == null) expiry = dates.first() }
-            else if (date == null) date = dates.first()
+            // Never take a birth date as the document date (IDs print DOB prominently).
+            else if (date == null && !Regex("(?i)\\b(dob|date of birth|born)\\b").containsMatchIn(line)) date = dates.first()
         }
         // Title: first line that looks like a name (letters, 3..48 chars, not mostly digits).
         val title = lines.firstOrNull { l ->
@@ -166,6 +172,43 @@ object BackupCrypto {
         cipher.init(Cipher.ENCRYPT_MODE, key(password, salt), GCMParameterSpec(128, iv))
         return MAGIC + salt + iv + cipher.doFinal(plain)
     }
+    /** Streaming variants: same v1 format, constant memory for large vaults. */
+    fun encryptStream(input: InputStream, out: OutputStream, password: CharArray, random: SecureRandom = SecureRandom()) {
+        val salt = ByteArray(16).also { random.nextBytes(it) }
+        val iv = ByteArray(12).also { random.nextBytes(it) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key(password, salt), GCMParameterSpec(128, iv))
+        out.write(MAGIC); out.write(salt); out.write(iv)
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buf); if (n < 0) break
+            cipher.update(buf, 0, n)?.let { out.write(it) }
+        }
+        out.write(cipher.doFinal()); out.flush()
+    }
+
+    /** Throws on wrong password / corruption (GCM tag) before returning anything usable. */
+    fun decryptStream(input: InputStream, out: OutputStream, password: CharArray) {
+        val header = ByteArray(MAGIC.size + 16 + 12)
+        var read = 0
+        while (read < header.size) {
+            val n = input.read(header, read, header.size - read)
+            require(n >= 0) { "Not a FolioVault backup" }
+            read += n
+        }
+        require(header.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) { "Not a FolioVault backup" }
+        val salt = header.copyOfRange(MAGIC.size, MAGIC.size + 16)
+        val iv = header.copyOfRange(MAGIC.size + 16, MAGIC.size + 28)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key(password, salt), GCMParameterSpec(128, iv))
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buf); if (n < 0) break
+            cipher.update(buf, 0, n)?.let { out.write(it) }
+        }
+        out.write(cipher.doFinal()); out.flush() // tag check happens here
+    }
+
     fun decrypt(data: ByteArray, password: CharArray): ByteArray {
         require(data.size > MAGIC.size + 16 + 12) { "Not a FolioVault backup" }
         require(data.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) { "Not a FolioVault backup" }
@@ -178,9 +221,20 @@ object BackupCrypto {
 }
 
 object PinHash {
+    // PBKDF2 (210k) — a bare SHA-256 of a 4-digit PIN falls instantly if the hash leaks.
     fun hash(pin: String, salt: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        return digest.digest("$salt:$pin".toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        val spec = PBEKeySpec(pin.toCharArray(), salt.toByteArray(Charsets.UTF_8), 210_000, 256)
+        val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        return "pbkdf2$" + bytes.joinToString("") { "%02x".format(it) }
+    }
+    fun verify(pin: String, salt: String, stored: String): Boolean {
+        if (stored.isEmpty()) return false
+        val candidate = if (stored.startsWith("pbkdf2$")) hash(pin, salt) else {
+            // Legacy v1 hashes (single SHA-256) still unlock; next PIN change upgrades.
+            MessageDigest.getInstance("SHA-256")
+                .digest("$salt:$pin".toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        }
+        return MessageDigest.isEqual(candidate.toByteArray(), stored.toByteArray())
     }
     fun newSalt(random: SecureRandom = SecureRandom()): String =
         ByteArray(16).also { random.nextBytes(it) }.joinToString("") { "%02x".format(it) }
@@ -196,4 +250,18 @@ data class RedactRect(val x: Float, val y: Float, val w: Float, val h: Float) {
         }
         fun serializeAll(list: List<RedactRect>) = list.joinToString(";") { it.serialize() }
     }
+}
+
+/** Redaction rect transforms so boxes stay glued to content after rotate/crop. */
+fun RedactRect.rotated90(): RedactRect = RedactRect(1f - (y + h), x, h, w)
+
+fun RedactRect.cropped(left: Float, top: Float, right: Float, bottom: Float): RedactRect? {
+    val nx = (x - left) / (1f - left - right)
+    val ny = (y - top) / (1f - top - bottom)
+    val nw = w / (1f - left - right)
+    val nh = h / (1f - top - bottom)
+    val cx = nx.coerceIn(0f, 1f); val cy = ny.coerceIn(0f, 1f)
+    val cw = (nx + nw).coerceIn(0f, 1f) - cx
+    val ch = (ny + nh).coerceIn(0f, 1f) - cy
+    return if (cw > 0.005f && ch > 0.005f) RedactRect(cx, cy, cw, ch) else null
 }

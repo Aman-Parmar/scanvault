@@ -35,7 +35,7 @@ object WearStore {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val titles = prefs.getString("titles", "")?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
         val labels = prefs.getString("labels", "")?.split("\n") ?: emptyList()
-        return titles.mapIndexed { i, t -> t to (labels.getOrNull(i) ?: "") }
+        return titles.mapIndexed { i, t -> t.ifBlank { "Document" } to (labels.getOrNull(i) ?: "") }
     }
 }
 
@@ -49,6 +49,19 @@ class WearDataService : WearableListenerService() {
                     map.getStringArrayList("titles") ?: emptyList(),
                     map.getStringArrayList("labels") ?: emptyList(),
                 )
+                // Refresh tile + watch-face complication with the new data.
+                runCatching {
+                    androidx.wear.tiles.TileService.getUpdater(applicationContext)
+                        .requestUpdate(ExpiryTileService::class.java)
+                }
+                runCatching {
+                    androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
+                        .create(
+                            applicationContext,
+                            android.content.ComponentName(applicationContext, ExpiryComplicationService::class.java),
+                        )
+                        .requestUpdateAll()
+                }
             }
         }
     }

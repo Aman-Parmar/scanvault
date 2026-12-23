@@ -64,7 +64,7 @@ class ScreenshotTest {
     @Test fun detail() = shot("03-document-detail") { DetailPreviewScreen(demoDocs[0]) }
 
     @Test fun expiry() = shot("04-expiry-dashboard") {
-        ExpiryScreen(demoDocs.filter { it.expiryLabel != null }.sortedBy { it.expiryState.ordinal })
+        ExpiryScreen(listOf(demoDocs[3], demoDocs[1], demoDocs[2])) // soonest first, as the app sorts
     }
 
     @Test fun paywall() = shot("05-paywall") { PaywallScreen(emptyList(), isPro = false) }
