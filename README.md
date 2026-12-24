@@ -47,3 +47,7 @@ permissions, billing products),
 icon + feature graphic in `docs/play/`, privacy/support HTML in `website/`
 (https://scanvault.singhsec.com/scanvault-privacy ·
 https://scanvault.singhsec.com/scanvault-support · support@singhsec.com).
+
+## License
+
+Proprietary. All rights reserved. See [LICENSE](LICENSE). No commercial use without written permission.
